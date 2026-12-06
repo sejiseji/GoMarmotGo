@@ -157,6 +157,7 @@ function rushRate(gap){
  const lag=clamp((gap-.8)/12,0,1);
  return .004+.122*smooth(lag);
 }
+const dashTimeScale=2;
 function makeRush(seed){
  return {draw:rng(seed^0x2D2C5099)};
 }
@@ -171,7 +172,7 @@ function rushBeat(runners,time,dt,length,rush){
   if(!r.rushEnd&&!r.scold&&!paused&&!finished&&time>5.25&&r.speed>3.9&&r.stop<.22&&
      r.s<length-5&&time>=(r.rushCool||0)&&(r.rushCount||0)<2&&
      rush.draw()<1-Math.exp(-rushRate(lead-r.s)*dt)){
-   r.rushStart=time;r.rushEnd=time+1.20+rush.draw()*.68;
+   r.rushStart=time;r.rushEnd=time+dashTimeScale*(1.20+rush.draw()*.68);
    r.rushCount=(r.rushCount||0)+1;r.rushGain=2.85+rush.draw()*1.25;
   }
   const on=r.rushEnd?1:0;
@@ -204,7 +205,7 @@ function scoldBeat(runners,time){
   if(time<call.until)continue;
   if(call.phase==='flinch'){
    if(call.outcome==='dash'){
-    call.phase='boost';call.until=time+1.78;
+    call.phase='boost';call.until=time+dashTimeScale*1.78;
     r.left=0;r.rushStart=time;r.rushEnd=call.until;r.rushGain=4.20;
    }else{
     call.phase='nap';call.until=time+3.10;call.napStart=time;
@@ -467,7 +468,25 @@ function finishPose(rank,age,reduced=false,adjustGlasses=false){
  return {...still,stand:.87+.07*hold,heading:-.10*hold+.12*adjust,roll:-.09*hold,lift:.02,
    head:.075*adjust-.13*(glassesLift/.052),arms:.51+.45*hold-.54*adjust,phase:1.4,adjust,glassesLift};
 }
-if(typeof module!=='undefined')module.exports={makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,finishMarks,winnerFoodNames,makeWinnerFood,winnerFoodAt,raceRecord,recordFinish,outfitAllowed,costumeDance};
+const bodyProfile=[
+ [-.94,.46,0,0],[-.89,.48,.30,.30],[-.77,.51,.47,.405],
+ [-.57,.535,.552,.483],[-.31,.540,.575,.504],[-.09,.553,.563,.494],
+ [.13,.575,.502,.449],[.32,.612,.413,.376],[.49,.667,.324,.302],
+ [.63,.730,.256,.231],[.73,.763,.188,.165],[.80,.776,0,0]
+];
+const torsoCores=[
+ [0,.530,-.31,.40,.35,.50],  // trunk
+ [0,.706,.505,.125,.110,.154] // upper chest
+];
+function interiorJointBits(x,y,z){
+ let hits=0;
+ for(let i=0;i<torsoCores.length;i++){
+  const [cx,cy,cz,a,b,c]=torsoCores[i],dx=(x-cx)/a,dy=(y-cy)/b,dz=(z-cz)/c;
+  if(dx*dx+dy*dy+dz*dz<1)hits|=1<<i;
+ }
+ return hits;
+}
+if(typeof module!=='undefined')module.exports={makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,finishMarks,winnerFoodNames,makeWinnerFood,winnerFoodAt,raceRecord,recordFinish,outfitAllowed,costumeDance,interiorJointBits,torsoCores,bodyProfile};
 
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), canvas=$('scene'), ctx=canvas.getContext('2d',{alpha:false});
@@ -874,12 +893,6 @@ function decor(){
 }
 // Ring profiles: [forward z, center height, half width, half height].
 // The neck and rump share one skin; the head overlaps the neck at its rotation joint.
-const bodyProfile=[
- [-.94,.46,0,0],[-.89,.48,.30,.30],[-.77,.51,.47,.405],
- [-.57,.535,.552,.483],[-.31,.540,.575,.504],[-.09,.553,.563,.494],
- [.13,.575,.502,.449],[.32,.612,.413,.376],[.49,.667,.324,.302],
- [.63,.730,.256,.231],[.73,.763,.188,.165],[.80,.776,0,0]
-];
 const headProfile=[
  [-.30,-.017,0,0],[-.251,-.002,.163,.159],[-.143,.013,.246,.224],[-.031,.012,.257,.214],
  [.105,-.008,.238,.188],[.223,-.040,.197,.150],[.310,-.063,.160,.118],
@@ -893,6 +906,12 @@ const tailProfile=[
 const forelimbProfile=[
  [-.18,0,0,0],[-.04,0,.164,.169],[.21,0,.148,.150],
  [.49,0,.123,.125],[.75,0,.103,.104],[.93,0,.093,.093],[1.13,0,0,0]
+];
+// Cached cut-in portraits use a continuous curved cuff-to-paw surface.
+const cardPawProfile=[
+ [0,0,0,0],[.12,0,.066,.060],[.30,0,.081,.069],
+ [.54,0,.077,.075],[.73,0,.080,.082],[.86,0,.072,.072],
+ [.95,0,.048,.050],[1,0,0,0]
 ];
 const paletteCache=new Map();
 function coatMix(a,b,t){
@@ -921,7 +940,7 @@ function form(profile,n,refine){
   const lo=rings[Math.max(0,i-1)].row,hi=rings[Math.min(rings.length-1,i+1)].row;
   const dz=hi[0]-lo[0],dx=(hi[2]-lo[2])*u,dy=hi[1]-lo[1]+(hi[3]-lo[3])*v;
   const nx=b*u*dz,ny=a*v*dz,nz=-a*v*dy-b*u*dx,mag=Math.hypot(nx,ny,nz);
-  return {pos:[a*u,y+b*v,z],normal:mag?[nx/mag,ny/mag,nz/mag]:[0,0,i===0?-1:1],band,side:u,elevation:v};
+  return {id:i*n+j,pos:[a*u,y+b*v,z],normal:mag?[nx/mag,ny/mag,nz/mag]:[0,0,i===0?-1:1],band,side:u,elevation:v};
  }));
  const faces=[];
  for(let i=0;i<points.length-1;i++)for(let j=0;j<n;j++){
@@ -932,33 +951,51 @@ function form(profile,n,refine){
   const angle=(j+.5)*Math.PI*2/n;
   faces.push({verts,band:(rings[i].band+rings[i+1].band)*.5,side:Math.cos(angle),elevation:Math.sin(angle)});
  }
- const mesh={points,faces};cache.set(key,mesh);return mesh;
+ const mesh={vertices:points.flat(),faces};cache.set(key,mesh);return mesh;
 }
-function paintForm(profile,n,turn,paint,soft=false,refine=false){
- const mesh=form(profile,n,refine);
- const transformed=new Map();
- for(const ring of mesh.points)for(const a of ring)transformed.set(a,{pos:turn(a.pos)});
+function paintForm(profile,n,turn,paint,soft=false,refine=false,joint=null){
+ const mesh=form(profile,n,refine),transformed=new Array(mesh.vertices.length);
+ for(const a of mesh.vertices){
+  if(joint){
+   const local=joint.local(a.pos);
+   const coord=joint.weight(a)>.01?joint.inverse(local):null;
+   transformed[a.id]={pos:joint.place(local),coord,bits:coord?interiorJointBits(...coord):0};
+  }else transformed[a.id]={pos:turn(a.pos)};
+ }
+ const lamp=[-.35,.86,.36],eye=camera.pos;
  for(const f of mesh.faces){
-  const world=f.verts.map(a=>transformed.get(a));
-  const points=world.map(t=>t.pos),[a,b,c]=points;
-  const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
-  const normal=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
-  const l=Math.hypot(...normal);
-  if(l<.00001||dot(normal,[camera.pos[0]-a[0],camera.pos[1]-a[1],camera.pos[2]-a[2]])<=0)continue;
-  const shade=.85+.18*dot(normal,[-.35,.86,.36])/l;
-  const skin=soft?world.map((t,i)=>{
+  const ids=f.verts,i0=transformed[ids[0].id],i1=transformed[ids[1].id],i2=transformed[ids[2].id];
+  const i3=ids.length===4?transformed[ids[3].id]:null;
+  if(joint&&(i0.bits&i1.bits&i2.bits&(i3?.bits??3)))continue;
+  const a=i0.pos,b=i1.pos,c=i2.pos,
+    ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],wx=c[0]-a[0],wy=c[1]-a[1],wz=c[2]-a[2];
+  const nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
+  if(nx*(eye[0]-a[0])+ny*(eye[1]-a[1])+nz*(eye[2]-a[2])<=0)continue;
+  const l=Math.hypot(nx,ny,nz);
+  if(l<.00001)continue;
+  const shade=.85+.18*(nx*lamp[0]+ny*lamp[1]+nz*lamp[2])/l;
+  const points=i3?[a,b,c,i3.pos]:[a,b,c];
+  const skin=soft?ids.map(vert=>{
+   const t=transformed[vert.id];
    if(!t.color){
-    const vert=f.verts[i];
     const tip=turn(vert.pos.map((x,k)=>x+vert.normal[k]*.012));
-    const n=tip.map((x,k)=>x-t.pos[k]);
-    const power=dot(n,[-.35,.86,.36])/Math.max(Math.hypot(...n),.001);
-    t.color=tint(paint(vert),.85+.18*power);
+    const dx=tip[0]-t.pos[0],dy=tip[1]-t.pos[1],dz=tip[2]-t.pos[2];
+    const power=(dx*lamp[0]+dy*lamp[1]+dz*lamp[2])/Math.max(Math.hypot(dx,dy,dz),.001);
+    const base=paint(vert),sampled=t.coord?joint.blend(vert,t.coord,base):null;
+    t.color=tint(sampled?.color??base,.85+.18*(sampled?mix(power,sampled.power,sampled.weight):power));
    }
    return t.color;
   }):null;
-  poly(points,tint(paint(f),shade),0,surface,skin);
+  let flat=paint(f);
+  if(joint&&!soft&&i0.coord&&i1.coord&&i2.coord&&(!i3||i3.coord)){
+   const ct=[];
+   for(let k=0;k<3;k++)ct[k]=(i0.coord[k]+i1.coord[k]+i2.coord[k]+(i3?.coord[k]??0))/ids.length;
+   flat=joint.blend(f,ct,flat)?.color??flat;
+  }
+  poly(points,tint(flat,shade),0,surface,skin);
  }
 }
+
 function ceremonyPosition(rank){
  const [x,z]=finishMarks[rank],a=ceremony.angle,cs=Math.cos(a),sn=Math.sin(a);
  return {x:ceremony.x+cs*x+sn*z,z:ceremony.z-sn*x+cs*z,direction:a};
@@ -1013,6 +1050,7 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
  const reach=edible?smooth(soloT/.14)*smooth((.53-soloT)/.21):0;
  const far=Math.hypot(camera.pos[0]-p.x,camera.pos[2]-p.z);if(far>89)return;
  const lineupShot=portrait?.mode==='lineup',hero=!lineupShot&&(portrait||far<4.8),near=hero||far<14;
+ const joinStrength=hero?1:1-smooth((far-8.4)/1.4);
  const call=r.scold, flinch=call?.phase==='flinch'?Math.sin(Math.PI*clamp((raceTime-call.start)/.30,0,1)):0;
  const nap=call?.phase==='nap'?smooth((raceTime-call.napStart)/.39)*smooth((call.until-raceTime)/.38):0;
  const alert=smooth(r.stop);
@@ -1037,9 +1075,16 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
  const rig=pose?wholeBodyRig(p,heading,pose):null;
  const toWorld=rig?rig.point:([x,y,z])=>v(p.x+cs*x+sn*z,y,p.z-sn*x+cs*z);
  const modelEllipse=(origin,h,args,n,b,soft)=>ellipse(origin,h,args,n,b,soft,rig);
+ const spineX=1+.033*stand,spineY=1-.35*nap,spineZ=1+.034*gather*stride*(1-stand);
  const spine=([x,y,z])=>{
-  const dy=(y-.40)*(1-.35*nap),dz=(z+.63)*(1+.034*gather*stride*(1-stand));
-  return [x*(1+.033*stand), Math.max(.045,.40+c*dy+s*dz+bob), -.63+c*dz-s*dy];
+  const dy=(y-.40)*spineY,dz=(z+.63)*spineZ;
+  return [x*spineX, Math.max(.045,.40+c*dy+s*dz+bob), -.63+c*dz-s*dy];
+ };
+ const inverseSpine=([x,y,z])=>{
+  const dy=y-.40-bob,dz=z+.63;
+  // The clamp at ground level is not invertible; keep low faces instead.
+  if(y<=.051)return [0,0,3];
+  return [x/spineX,.40+(c*dy-s*dz)/spineY,-.63+(s*dy+c*dz)/spineZ];
  };
  const paintBody=f=>{
   const underside=clamp((-f.elevation-.14)*1.23,0,1);
@@ -1050,6 +1095,27 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
   // Same belly and throat markings on every racer; only their hue changes.
   return coatMix(top,throat,underside*(.64+.32*mantle));
  };
+ const joint=(local,weightFor)=>({
+  place:toWorld,local,inverse:inverseSpine,weight:weightFor,
+  blend:(f,q,base)=>{
+   const amount=weightFor(f);
+   if(amount<=.01||q[2]<-.885||q[2]>.756)return null;
+   const hi=bodyProfile.findIndex(row=>row[0]>=q[2]),a=bodyProfile[hi-1],b=bodyProfile[hi];
+   const t=clamp((q[2]-a[0])/(b[0]-a[0]),0,1);
+   const mid=mix(a[1],b[1],t),width=mix(a[2],b[2],t),height=mix(a[3],b[3],t);
+   const x=q[0]/width,y=(q[1]-mid)/height,r=Math.hypot(x,y);
+   // Blend only through the contact strip, not over the nose or paws.
+   const wet=amount*(1-smooth((r-.99)/.32));
+   if(wet<.012)return null;
+   const rs=Math.max(.001,r),elev=y/rs,side=x/rs;
+   const dz=b[0]-a[0],gx=side/width,gy=elev/height;
+   const gz=-(gx*(b[2]-a[2])*side+gy*(b[1]-a[1]+(b[3]-a[3])*elev))/dz;
+   const sx=gx/spineX,sy=gy/spineY,sz=gz/spineZ,up=c*sy+s*sz,forward=-s*sy+c*sz;
+   const n=rig?rig.vector([sx,up,forward]):[cs*sx+sn*forward,up,-sn*sx+cs*forward];
+   return {color:coatMix(base,paintBody({band:hi-1+t,side,elevation:elev}),wet),
+    power:dot(n,[-.35,.86,.36])/Math.max(.001,Math.hypot(...n)),weight:wet*.78};
+  }
+ });
  if(!portrait){
  disc(p.x-.05,.035,p.z-.07,.59,.91,'#1b282347',.15,.2);
  if(far<20)disc(p.x,.042,p.z-.055,.435,.67,'#1b262250',.13,.2);
@@ -1182,7 +1248,7 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
   const root=spine([side*(front?.322:.365),front?.48:.44,front?.31:-.57]);
   if(!front){
    const thigh=spine([side*.395,.44,-.55]);
-   modelEllipse(p,heading,[...thigh,.185,.211,.276,coatMix(coat,throat,.18),-angle],near?12:8,near?7:5,near);
+   modelEllipse(p,heading,[...thigh,.185,.211,.276,coatMix(paintBody({elevation:-.29,side:side*.90,band:2.8}),throat,.13),-angle],near?12:8,near?7:5,near);
   }
   const m=[mix(base[0],root[0],.55),mix(base[1],root[1],.55),mix(base[2],root[2],.55)];
   const dy=root[1]-base[1],dz=root[2]-base[2];
@@ -1191,11 +1257,15 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
    const dx=base[0]-root[0],ay=-dy,az=-dz,len=Math.hypot(dx,ay,az)||1;
    const side=Math.hypot(ay,az)||1, by=az/side,bz=-ay/side;
    const ux=(az*by-ay*bz)/len,uy=dx*bz/len,uz=-dx*by/len;
-   paintForm(forelimbProfile,near?12:8,([x,y,z])=>toWorld([
+   const limb=([x,y,z])=>[
     root[0]+dx*z+ux*x,root[1]+ay*z+uy*x+by*y,root[2]+az*z+uz*x+bz*y
-   ]),f=>coatMix(sleeve,pads,smooth((f.band-2.1)/4.2)*.73),near,hero);
+   ];
+   // Keep the wrist and tap gestures unchanged; only the shoulder's hidden
+   // tip and contact band share the torso's treatment.
+   paintForm(forelimbProfile,near?12:8,q=>toWorld(limb(q)),
+    f=>coatMix(sleeve,pads,smooth((f.band-2.1)/4.2)*.73),near,hero,joinStrength?joint(limb,f=>joinStrength*.92*(1-smooth((f.band-1.1)/2.5))):null);
   }else modelEllipse(p,heading,[...m,.132,Math.max(.12,Math.hypot(dy,dz)*.56),.149,
-   coatMix(dark,coat,.47),Math.atan2(dz,dy)],near?12:7,near?7:5,near);
+   coatMix(dark,coat,.58),Math.atan2(dz,dy)],near?12:7,near?7:5,near);
   const curl=pose?.dance==='hat'&&!front?.035:resultRank===1?(front?.49:.035):resultRank===2?.055:front?stand*1.05-raise*.57+scratch*.28+.30*fright+.15*snackSit-.44*sprint:.04;
   modelEllipse(p,heading,[...base,front?.093:.114,.066,front?.154:.192,front?coatMix(coat,pads,.84):pads,curl],near?10:7,near?6:4,near);
   if(far<18){
@@ -1211,7 +1281,7 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
   const edge=clamp((.43-Math.abs(f.side))*4.2,0,1)*clamp((f.elevation-.81)*7,0,1);
   const forehead=.58*smooth(1-Math.abs(f.band-4.5)/2)*edge;
   return coatMix(coatMix(tone,patch,Math.max(lip,brow)),throat,Math.max(cheek,forehead));
- },near,hero);
+ },near,hero,joinStrength?joint(placeHead,f=>joinStrength*.64*(1-smooth((f.band-1.35)/2.15))*smooth((.26-f.elevation)/.66)):null);
  for(const side of [-1,1]){
   face([side*.193,.142,-.135,.073,.080,.058,hood,-.11],7,5);
   face([side*.212,.157,-.091,.041,.041,.021,coatMix(dark,bib,.31),-.11],6,4);
@@ -1291,7 +1361,19 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
   const wrap=faceMode==='sushi';
   const serve=[mouth[0],mouth[1]-(wrap?.216:.105),mouth[2]+.048];
   for(const side of [-1,1]){
-   modelEllipse(p,heading,[serve[0]+side*(wrap?.105:.077),serve[1]-.035,serve[2]-.021,.078,.101,.086,pads,.48],7,5);
+   const grip=[serve[0]+side*(wrap?.105:.077),serve[1]-.035,serve[2]-.021];
+   const wrist=[grip[0]+side*.066,grip[1]-.177,grip[2]-.166];
+   const tip=[grip[0]-side*.018,grip[1]+.091,grip[2]+.048];
+   const paw=([x,y,t])=>{
+    const bulge=Math.sin(t*Math.PI);
+    return [mix(wrist[0],tip[0],t)+x*.96-side*.016*bulge,
+     mix(wrist[1],tip[1],t)+y*.56,
+     mix(wrist[2],tip[2],t)-y*.83+.052*bulge];
+   };
+   const sleeve=coatMix(coat,throat,.68);
+   paintForm(cardPawProfile,20,q=>toWorld(paw(q)),
+    f=>coatMix(sleeve,pads,smooth((f.band-1.1)/3.9)*.91),
+    true,true,joint(paw,f=>.94*(1-smooth((f.band-.8)/3.1))));
   }
   if(faceMode==='trick'){
    const [x,y,z]=toWorld([serve[0],serve[1]-.13,serve[2]+.10]);
