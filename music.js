@@ -339,8 +339,13 @@
     }catch{report();return;}
    }
    unlocked=true;
-   if(ac.state==='running'){resumed();return;}
-   Promise.resolve(ac.resume()).then(resumed,report);
+   if(ac.state==='running'){
+    if(!current||pending)resumed();
+    return;
+   }
+   // A pointer event may be too early on touch browsers. A later trusted
+   // touchend/click must be able to retry without waiting on this attempt.
+   try{Promise.resolve(ac.resume()).then(resumed,report);}catch{report();}
   }
   function setPhase(next){
    if(next===phase)return;
@@ -353,6 +358,15 @@
   report();
   return {unlock,setPhase,setEnabled,setEffects,setHidden,playEffect};
  }
- const api={scores,phaseFor,createPlayer,cardCue,startCue};
+ function bindGestures(doc,player,soundControls){
+  if(!player)return;
+  const unlock=e=>{
+   if(e.isTrusted&&!soundControls.some(control=>control.contains(e.target)))player.unlock();
+  };
+  for(const type of ['pointerup','touchend','click']){
+   doc.addEventListener(type,unlock,{capture:true,passive:true});
+  }
+ }
+ const api={scores,phaseFor,createPlayer,cardCue,startCue,bindGestures};
  if(typeof module!=='undefined')module.exports=api;else window.MarmotMusic=api;
 })();

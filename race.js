@@ -365,6 +365,28 @@ function packDistance(pack,aim,yaw,pitch,w,h,focal,minimum){
 // Fixed post-finish blocking. Ranks stay tied to the recorded finish order,
 // regardless of who the player picked or where the racing camera was aimed.
 const finishMarks=[[0,.88],[-1.77,.10],[1.77,.10],[-2.84,-1.65],[.92,-4.01],[2.84,-1.65]];
+const winnerFoodNames=['キャベツ','小松菜','チンゲン菜','ブロッコリー','クローバー','野草','ニンジン','バナナ'];
+function makeWinnerFood(seed){
+ const q=rng(seed^0x59102C86), total=winnerFoodNames.length*6;
+ return Array.from({length:total},(_,i)=>({kind:i%winnerFoodNames.length,side:(i+Math.floor(i/winnerFoodNames.length))%2?1:-1,
+  phase:(i+.17+q()*.64)/total,rate:1/(2.35+q()*1.8),spread:.27+q()*.87,
+  spin:(q()<.5?-1:1)*(.32+q()*.74),tilt:(q()-.5)*.78,scale:.72+q()*.46,drift:q()*Math.PI*2}));
+}
+function winnerFoodAt(drop,age,reduced=false,out={}){
+ if(reduced){
+  const col=drop.kind%2,row=Math.floor(drop.kind%4/2);
+  out.u=.62+.105*row-.025*col;out.x=(drop.kind<4?-1:1)*(.56+.53*col+.075*row);
+  out.angle=(drop.kind%4-1.5)*.24;out.alpha=.94;out.size=1;return out;
+ }
+ const elapsed=Math.max(0,age)*drop.rate+drop.phase,cycle=Math.floor(elapsed),u=elapsed-cycle;
+ // Each fixed slot gets a different flutter on its next lap. No objects are spawned per lap.
+ const wobble=drop.drift+cycle*2.39996+u*5.4;
+ out.u=u;
+ out.x=drop.side*(drop.spread*mix(1.13,.66,u)+.12*smooth(u*3))+.10*Math.sin(wobble);
+ out.angle=drop.tilt+drop.spin*(u-.5)+.34*Math.sin(wobble+.60);
+ out.alpha=1-smooth((u-.88)/.12);out.size=drop.scale*mix(.88,1.10,u);
+ return out;
+}
 function finishPose(rank,age,reduced=false){
  age=Math.max(0,age);
  const still={stand:0,heading:0,roll:0,lean:0,lift:0,head:0,move:0,arms:0,phase:0};
@@ -399,12 +421,13 @@ function finishPose(rank,age,reduced=false){
  return {...still,stand:.87+.07*hold,heading:-.10*hold,roll:-.09*hold,lift:.02,
    arms:.51+.45*hold,phase:1.4};
 }
-if(typeof module!=='undefined')module.exports={makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,finishMarks};
+if(typeof module!=='undefined')module.exports={makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,finishMarks,winnerFoodNames,makeWinnerFood,winnerFoodAt};
 
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), canvas=$('scene'), ctx=canvas.getContext('2d',{alpha:false});
 const bgmButton=$('music'),seButton=$('effects'),musicApi=window.MarmotMusic;
 const panStrip=$('lineup-pan'),panCanvas=panStrip.querySelector('canvas');
+let entered=false;
 const panContext=panCanvas.getContext('2d'),panMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let panRefresh=-1,panDirty=true;
 
@@ -424,16 +447,24 @@ music?.setEnabled(musicPreference);music?.setEffects(effectPreference);
 bgmButton.addEventListener('click',()=>{
  musicPreference=!musicPreference;music?.setEnabled(musicPreference);
  try{localStorage.setItem('go-marmot-bgm',musicPreference?'on':'off');}catch{}
- if(musicPreference)music?.unlock();
+ if(entered)music?.unlock();
 });
 seButton.addEventListener('click',()=>{
  effectPreference=!effectPreference;music?.setEffects(effectPreference);
  try{localStorage.setItem('go-marmot-se',effectPreference?'on':'off');}catch{}
- if(effectPreference){music?.unlock();music?.playEffect('tap');}
+ if(entered){music?.unlock();if(effectPreference)music?.playEffect('tap');}
 });
-const isSoundControl=e=>bgmButton.contains(e.target)||seButton.contains(e.target);
-document.addEventListener('pointerup',e=>{if(e.isTrusted&&!isSoundControl(e))music?.unlock();},{passive:true,capture:true});
-document.addEventListener('click',e=>{if(e.isTrusted&&e.detail===0&&!isSoundControl(e))music?.unlock();},{capture:true});
+$('enter').addEventListener('click',e=>{
+ if(entered)return;
+ // iOS can require a real gesture. Resume the ready soundtrack in this
+ // handler, before showing the picker rather than on a racer selection.
+ music?.unlock();
+ entered=true;
+ $('entry').hidden=true;canvas.closest('main').classList.remove('entering');
+ $('hud').hidden=false;$('picker').hidden=false;$('start').closest('footer').hidden=false;
+ musicApi?.bindGestures(document,music,[bgmButton,seButton]);
+ if(e.detail===0)controls[picked].focus({preventScroll:true});
+});
 document.addEventListener('visibilitychange',()=>music?.setHidden(document.hidden));
 const surpriseDeck=[],startleSeen=[],portraitCache=new Map(),raceFeed=[];
 const surpriseLanes={};
@@ -460,7 +491,7 @@ const controls=entrants.map(([name,col],i)=>{
 });
 const pips=entrants.map(([_,col])=>{const n=document.createElement('span');n.className='pip';n.style.background=col;$('meter').append(n);return n});
 function choose(i){
- if(mode!=='ready')return;
+ if(!entered||mode!=='ready')return;
  music?.playEffect('pick');picked=i;
  const name=nextChoicePose();selectionPose={name,at:now,side:poseRandom()<.5?-1:1};selectionSpark={at:now};
  canvas.dataset.choicePose=name;canvas.dataset.choiceSpark='on';
@@ -476,7 +507,7 @@ function reset(){
  }
  course=courses[deck.shift()];const seed=nextSeed();actors=makeRace(seed);raceMeet=makeMeet(seed);raceBeetle=makeBeetle(seed);raceSushi=makeSushi(seed);raceNigiri=makeNigiri(seed);raceRush=makeRush(seed);playerCalls=makeScold(seed);world=makeWorld(nextSeed());
  ceremony=null;delete canvas.dataset.ceremony;mode='ready';music?.setPhase(musicApi.phaseFor(mode,false));raceTime=0;raceTicks=0;raceDebt=0;count=0;wide=false;leaderLock.id=-1;leaderLock.proposal=-1;previousNotice='';clearSelectionPose();clearFeed();clearSurprises();
- $('picker').hidden=false;$('result').hidden=true;showCount('');$('start').textContent='レース開始';$('start').disabled=false;
+ $('picker').hidden=!entered;$('result').hidden=true;showCount('');$('start').textContent='レース開始';$('start').disabled=false;
  $('course').textContent=course.name;$('distance').textContent=Math.round(routeLength())+' m';
  syncCameraButtons();
  const p=position(actors[picked]),middle=position(actors[2]);
@@ -504,7 +535,7 @@ function finish(){
  const ranked=order(actors);
  const line=course.length+4.6, origin=pathPoint(line,0), aim=pathPoint(line+1,0);
  const angle=Math.atan2(aim[0]-origin[0],aim[2]-origin[2]);
- ceremony={at:now,angle,x:origin[0],z:origin[2],ranks:ranked.map(r=>r.i)};
+ ceremony={at:now,angle,x:origin[0],z:origin[2],ranks:ranked.map(r=>r.i),food:makeWinnerFood(startSeed^Math.floor(now*1000)^ranked[0].i)};
  yaw=angle+.035;pitch=.41;camX=origin[0];camY=.36;camZ=origin[2];
  canvas.dataset.ceremony='on';syncCameraButtons();
  $('result-head').textContent=entrants[picked][0]+'、'+(ranked.findIndex(r=>r.i===picked)+1)+'位！';
@@ -528,6 +559,7 @@ function showCount(face){
  if(cue)music?.playEffect(cue);
 }
 $('start').addEventListener('click',()=>{
+ if(!entered)return;
  if(mode==='result'){music?.playEffect('tap');reset();return}
  if(mode==='ready'){clearSelectionPose();mode='count';count=START_COUNT;showCount(countFace(count));$('picker').hidden=true;$('start').disabled=true;$('start').textContent='観戦中';hud()}
 });
@@ -1509,6 +1541,99 @@ function winnerLight(out,p){
  out.fillStyle=pool;out.fillRect(-rx*1.10,-rx*1.10,rx*2.20,rx*2.20);
  out.restore();
 }
+let winnerFoodAtlas;
+const foodGlyphs=[
+ // Cabbage: pale rounded head, layered outer leaves, pale ribs.
+ [
+  ['M7 27 Q4 16 12 12 Q16 5 25 7 Q32 4 38 11 Q45 12 44 23 Q48 31 40 36 Q36 44 25 43 Q17 46 10 39 Q3 35 7 27Z','#719450','#354f38',1.9],
+  ['M10 25 Q6 17 16 16 Q18 10 25 11 Q35 8 37 16 Q44 20 40 29 Q40 37 31 38 Q20 44 14 36 Q9 35 10 25Z','#a8c77a','#648750',1.1],
+  ['M22 15 Q32 10 36 19 Q41 27 33 34 Q23 39 18 29 Q15 23 22 15Z','#cee09a'],
+  ['M14 33 Q16 27 24 24 Q27 20 26 16 M31 13 Q30 20 33 24 Q35 30 29 36 M25 39 Q22 35 17 34',null,'#789951',1.3],
+  ['M22 16 Q24 13 28 13 M19 21 Q20 18 22 17',null,'#e5e8b4',1.5]
+ ],
+ // Komatsuna: three long oval leaves with narrow straight stems.
+ [
+  ['M22 41 L20 29 Q9 25 8 17 Q7 10 11 8 Q17 7 21 15 Q21 6 26 5 Q32 5 33 13 Q41 9 42 17 Q42 26 30 31 L27 42Z','#3e743f','#264830',1.9],
+  ['M24 29 Q14 24 11 14 Q11 10 15 13 Q22 17 24 29Z','#689b48'],
+  ['M26 29 Q21 17 26 9 Q30 7 30 14 Q31 22 26 29Z','#79a953'],
+  ['M28 30 Q30 18 38 16 Q41 19 35 25Z','#518d4b'],
+  ['M23 41 Q24 33 15 17 M25 40 L27 13 M26 41 Q27 32 37 21',null,'#b5c778',1.6]
+ ],
+ // Bok choy: light bulbous stalks beneath a broad, darker frill.
+ [
+  ['M12 30 Q6 26 7 19 Q4 13 10 11 Q13 5 21 10 Q25 3 32 8 Q40 6 41 14 Q46 16 42 23 Q38 29 34 30 Q33 42 24 43 Q15 43 12 30Z','#417b4b','#304c38',1.8],
+  ['M9 16 Q13 11 19 15 L24 24 Q14 24 9 16Z M22 14 Q23 7 30 10 Q34 15 28 22Z M31 24 Q34 13 40 16 Q41 22 31 24Z','#6aa058'],
+  ['M12 24 Q18 21 25 33 Q22 24 24 15 Q26 13 28 17 L30 32 Q33 25 39 22 Q41 24 37 29 Q32 34 32 38 Q28 44 21 42 Q16 41 14 34Z','#cbdba4','#7a9e68',1.3],
+  ['M21 25 Q24 30 24 39 M35 26 Q29 31 28 40',null,'#f4ebc7',1.7]
+ ],
+ // Broccoli: a wide scalloped crown with branching visible stalks.
+ [
+  ['M12 22 Q6 21 6 16 Q5 10 12 9 Q14 4 20 6 Q25 2 29 7 Q36 4 39 10 Q45 11 44 17 Q45 23 37 25 L32 26 L30 41 Q25 45 20 41 L17 29Z','#417646','#2f4c37',1.9],
+  ['M16 23 Q19 22 24 29 L24 23 L29 22 L28 29 Q31 25 37 23 L31 31 L29 40 Q25 43 21 39 L19 31Z','#8fb66a','#547f4e',1.0],
+  ['M9 17 Q8 11 14 11 Q18 5 23 11 Q26 5 30 10 Q37 7 39 14 Q43 17 38 20 Q35 22 30 18 Q27 23 23 19 Q19 22 16 17 Q12 21 9 17Z','#5c984e'],
+  ['M13 13 L15 12 M22 14 L24 12 M30 13 L32 12 M35 17 L37 17',null,'#92bb68',2.0]
+ ],
+ // Clover: three distinct heart-shaped leaflets, each marked with a soft chevron.
+ [
+  ['M23 39 Q30 34 26 22',null,'#31543c',4.0],
+  ['M23 39 Q30 34 26 22',null,'#89b878',2.05],
+  ['M25 23 Q12 18 15 10 Q18 5 23 10 Q28 4 32 9 Q37 15 25 23Z','#69a957','#325d42',1.6],
+  ['M24 23 Q16 12 9 17 Q5 21 10 24 Q4 27 9 31 Q16 35 24 23Z','#75ad60','#325d42',1.6],
+  ['M26 24 Q35 13 42 19 Q45 23 40 26 Q45 30 39 33 Q32 36 26 24Z','#559b52','#325d42',1.6],
+  ['M18 13 L24 16 L29 12 M10 23 L16 24 L16 28 M36 22 L34 26 L39 27',null,'#b7d17a',1.55]
+ ],
+ // Wild grass: springy narrow blades and tiny golden seedheads.
+ [
+  ['M13 42 Q18 34 17 23 Q15 17 8 12 Q16 13 23 26 Q22 10 26 5 Q26 23 27 30 Q32 15 40 12 Q34 23 34 30 Q38 25 44 25 Q34 34 31 43 Q22 46 13 42Z','#94ac59','#42583a',1.55],
+  ['M13 42 Q8 34 7 28 Q16 33 19 40 Q17 30 14 24 Q24 31 25 41 Q31 32 36 30 Q35 38 30 43Z','#6a9850','#42583a',1.1],
+  ['M22 42 L25 9 M28 43 Q29 32 38 16',null,'#c5cb74',1.3],
+  ['M23 14 L25 7 L27 6 L28 10 L25 16Z M36 19 L38 13 L42 10 L42 14Z','#dec585']
+ ],
+ // Carrot: orange cone with a crisp leafy top.
+ [
+  ['M22 16 Q25 8 19 5 Q26 3 28 9 Q31 4 36 5 Q38 9 33 12 Q40 10 43 14 Q37 18 29 18Z','#62954f','#3b5839',1.65],
+  ['M9 37 Q9 30 15 20 Q20 11 27 13 Q36 17 34 23 Q29 33 11 42 Q7 44 9 37Z','#e88937','#864d2c',1.9],
+  ['M11 36 Q13 27 19 19 Q23 14 28 17 Q21 19 11 36Z','#ffc462'],
+  ['M20 21 L24 24 M17 27 L20 29 M25 25 L29 25',null,'#a85728',1.5]
+ ],
+ // Banana: warm crescent, brown tips and one creamy inner highlight.
+ [
+  ['M10 8 Q13 6 16 9 Q13 19 23 26 Q31 30 38 27 L42 28 L42 32 Q38 33 36 35 Q26 43 15 36 Q3 29 7 15 L10 11Z','#eec45f','#705738',2],
+  ['M12 11 Q9 27 20 31 Q31 36 39 28 Q36 36 28 37 Q17 41 10 31 Q5 25 12 11Z','#c99537'],
+  ['M13 14 Q14 24 25 28 Q30 30 33 29',null,'#fff0a5',2.7],
+  ['M10 8 Q12 6 16 8 L15 12 L10 11Z M38 28 L42 28 L42 32 L39 33Z','#766341']
+ ]
+];
+function foodAtlas(){
+ if(winnerFoodAtlas)return winnerFoodAtlas;
+ winnerFoodAtlas=foodGlyphs.map(glyph=>{
+  const tile=document.createElement('canvas');tile.width=48;tile.height=48;
+  const ink=tile.getContext('2d');ink.lineCap='round';ink.lineJoin='round';
+  for(const [shape,fill,stroke,width] of glyph){
+   const path=new Path2D(shape);
+   if(fill){ink.fillStyle=fill;ink.fill(path);}
+   if(stroke){ink.strokeStyle=stroke;ink.lineWidth=width;ink.stroke(path);}
+  }
+  return tile;
+ });
+ return winnerFoodAtlas;
+}
+function winnerFoodRain(out,p,age,reduced){
+ const floor=see([p.x,.06,p.z]);if(!floor)return;
+ const [center,y]=floor,w=canvas.width,h=canvas.height;
+ const span=Math.min(w*.32,h*.46),tile=clamp(Math.min(w,h)*.085,17,28);
+ const atlas=foodAtlas(), drops=ceremony.food, pose={};
+ // Painted after the light and behind the racers. Even a dense volley cannot cover a face.
+ out.save();
+ for(let k=0;k<(reduced?atlas.length:drops.length);k++){
+  const drop=drops[k];winnerFoodAt(drop,age,reduced,pose);
+  const size=tile*pose.size,x=center+pose.x*span,py=mix(-tile*.68,y+tile*.36,pose.u);
+  if(x<-size||x>w+size||py<-size)continue;
+  out.save();out.translate(x,py);out.rotate(pose.angle);out.globalAlpha=pose.alpha;
+  out.drawImage(atlas[drop.kind],-size*.5,-size*.5,size,size);out.restore();
+ }
+ out.restore();
+}
 function winnerStars(out,p,age,reduced){
  out.save();
  for(let i=0;i<(reduced?6:18);i++){
@@ -1546,7 +1671,9 @@ function renderCeremony(dt){
  polygons=[];rings=[];hit=[];pickedPolys=[];surface=0;track();surface=1;decor();
  const winner=ceremonyPosition(0);
  ceremony.ranks.forEach((id,rank)=>marmot(actors[id],false,id===picked,rank));
- paintPolys(ctx,silhouetteOutline(pickedPolys),out=>winnerLight(out,winner));
+ paintPolys(ctx,silhouetteOutline(pickedPolys),out=>{
+  winnerLight(out,winner);winnerFoodRain(out,winner,age,panMotion.matches);
+ });
  winnerStars(ctx,winner,age,panMotion.matches);
 }
 function render(dt){

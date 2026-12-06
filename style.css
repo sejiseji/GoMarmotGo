@@ -39,9 +39,9 @@ h1{white-space:nowrap;font-size:clamp(19px,5.3vw,34px);font-weight:900;line-heig
   font:750 10px/1 system-ui,sans-serif;white-space:nowrap;background:#1b2b23ed;color:#d0cfb6;border-color:#f3d19352;
 }
 .audio-tools button[aria-pressed=true]{background:#263b2e;color:#fff0c8;border-color:#d3b879a6}
-.game:has(#picker[hidden]) .club-name{display:none}
-.game:has(#picker[hidden]) h1{font-size:clamp(16px,4.6vw,23px);margin:0}
-.game:has(#picker[hidden]) .club-mark{width:24px;height:25px}
+.game:not(.entering):has(#picker[hidden]) .club-name{display:none}
+.game:not(.entering):has(#picker[hidden]) h1{font-size:clamp(16px,4.6vw,23px);margin:0}
+.game:not(.entering):has(#picker[hidden]) .club-mark{width:24px;height:25px}
 
 #hud{
   width:min(285px,100%);padding:8px 11px 9px;background:var(--panel);
@@ -108,7 +108,7 @@ footer{
 }
 .tools{display:flex;gap:3px;min-width:0}
 footer button{white-space:nowrap;padding-inline:8px}
-#start{background:#dfc381;color:#21291e;border-color:#f8e6aa;font-weight:850;padding-inline:12px}
+#start,#enter{background:#dfc381;color:#21291e;border-color:#f8e6aa;font-weight:850;padding-inline:12px}
 #start:disabled{background:#283a2d;color:#d0d0b5;border-color:#d0d0b52e;opacity:1}
 #scold{
   position:absolute;z-index:6;right:var(--foot-side);bottom:calc(62px + var(--foot-bottom));min-width:92px;
@@ -226,4 +226,14 @@ footer button{white-space:nowrap;padding-inline:8px}
   #result strong{font-size:19px}
   #results{display:block}
   #results li{font-size:11px;padding:3px 0}
+}
+
+
+#entry{
+  position:absolute;z-index:5;bottom:calc(clamp(30px,11dvh,88px) + var(--foot-bottom));left:50%;
+  transform:translateX(-50%);width:min(calc(100% - 2 * var(--foot-side)),224px);
+}
+#entry button{
+  width:100%;min-height:52px;font-size:16px;letter-spacing:.035em;
+  border-radius:9px;box-shadow:0 4px 18px #13201760;
 }

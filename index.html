@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#17231e">
   <title>GoMarmotGo!!</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="music.js" defer></script>
-  <script src="race.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=entry-1">
+  <script src="music.js?v=audio-gesture-1" defer></script>
+  <script src="race.js?v=entry-1" defer></script>
 </head>
 <body>
-<main class="game">
+<main class="game entering">
   <canvas id="scene" aria-label="マーモットのレースを観戦する3D画面"></canvas>
 
   <div class="race-top">
@@ -28,7 +28,7 @@
         <button id="effects" type="button" aria-pressed="true" aria-label="効果音" title="効果音を切り替え">SE ON</button>
       </div>
     </header>
-    <section id="hud" aria-label="レースの状況">
+    <section id="hud" hidden aria-label="レースの状況">
       <div class="course"><span id="course"></span><span id="distance"></span></div>
       <div class="summary"><div id="rank"></div><div id="picked"></div></div>
       <div class="meter" aria-label="コース上の位置" id="meter"></div>
@@ -41,10 +41,11 @@
   <div id="lineup-pan" hidden aria-hidden="true"><canvas></canvas></div>
   <div id="surprises" aria-hidden="true"></div>
 
-  <section id="picker" aria-label="マーモット選択"><div class="label">今日の推し</div><div id="runners"></div></section>
+  <div id="entry"><button id="enter" class="start" type="button">タップして遊ぶ</button></div>
+  <section id="picker" hidden aria-label="マーモット選択"><div class="label">今日の推し</div><div id="runners"></div></section>
   <section id="result" hidden aria-label="レース結果"><div class="label">レース結果</div><strong id="result-head"></strong><ol id="results"></ol></section>
   <button id="scold" type="button" hidden>コラッ！ <small id="scold-count">残り2回</small></button>
-  <footer>
+  <footer hidden>
     <div class="tools" aria-label="カメラ">
       <button id="view" type="button" aria-pressed="false">全体カメラ</button>
       <button id="orbit" type="button" aria-pressed="false">自動カメラ</button>
