@@ -106,7 +106,7 @@
   for(let i=0;i<out.length;i++){n=(Math.imul(n,1664525)+1013904223)>>>0;out[i]=2*(n/4294967296)-1;}
   return buf;
  }
- // Each pulse is [offset, wave, start Hz, end Hz, duration, peak, optional filter Q].
+ // Each pulse is [offset, wave, start Hz, end Hz, duration, peak, optional filter Q, optional stereo pan].
  // Sample-free effects: a soft drum skin, metal sparkle, and a rounded mouth-like thump.
  const cues={
   fight:[
@@ -138,6 +138,11 @@
   start1:[[0,'triangle',493.88,490,.31,.244],[.022,'sine',987.77,984,.21,.083]],
   startGo:[[0,'triangle',659.25,656,.34,.225],[.010,'sine',987.77,984,.32,.094],
    [.020,'sine',1318.51,1313,.29,.072]],
+  podiumParty:[
+   [0,'noise',3910,1560,.144,.45,.72,-.86],[.006,'triangle',170,84,.107,.17,0,-.86],
+   [.068,'noise',4340,1810,.153,.42,.72,.86],[.072,'triangle',195,91,.10,.156,0,.86],
+   ...Array.from({length:17},(_,i)=>[.29+i*.111+((i%4)-1.5)*.021,'noise',1650+(i%5)*276,820+(i%3)*150,.071+(i%3)*.013,.157-i*.0041,.67,[-.75,.56,-.20,.84,.31][i%5]])
+  ],
   call:[[0,'triangle',585,263,.12,.169],[.005,'noise',1600,990,.095,.11,.64]],
  };
  const startCue=face=>({'3':'start3','2':'start2','1':'start1','GO!':'startGo'})[face]??null;
@@ -153,7 +158,7 @@
   const Context=env.AudioContext||env.webkitAudioContext;
   let ac=null,master=null,fx=null,fxOutput=null,timer=null,current=null,noise=null,phase='ready',enabled=true,
       effects=true,hidden=false,unlocked=false,fanfarePending=false,pending=null,activeFx=[];
-  const recent=new Map(),activeNodes=new Set();
+  const recent=new Map(),activeNodes=new Map();
   let effectSerial=0,lastEffect='';
 
   const report=()=>status({phase,playing:Boolean(current&&ac?.state==='running'),available:Boolean(Context),enabled,effects,effectSerial,lastEffect});
@@ -264,7 +269,7 @@
    // Cancel queued follow-up pops/chews as well as the currently audible pulse.
    if(!ac)return;
    effectLevel(0);
-   for(const x of activeNodes){try{x.stop(ac.currentTime+.025);}catch{}}
+   for(const x of activeNodes.keys()){try{x.stop(ac.currentTime+.025);}catch{}}
   }
   function duck(now,duration){
    if(!current)return;
@@ -282,14 +287,14 @@
     return false;
    }
    const now=ac.currentTime;
-   activeFx=activeFx.filter(x=>x>now);
-   if(now-(recent.get(name)??-Infinity)<(card?.095:.11)||activeFx.length>=(card?3:2))return false;
+   activeFx=activeFx.filter(x=>x.end>now);
+   if(now-(recent.get(name)??-Infinity)<(card?.095:.11)||(name!=='podiumParty'&&activeFx.length>=(card?3:2)))return false;
    recent.set(name,now);
    const duration=Math.max(...cue.map(([delay,,,,dur])=>delay+dur));
-   activeFx.push(now+duration);
-   const scale=activeFx.length===1?1:activeFx.length===2?.76:.58;
+   activeFx.push({name,end:now+duration});
+   const scale=name==='podiumParty'?.97:activeFx.length===1?1:activeFx.length===2?.76:.58;
    if(card||name==='start3'||name==='start2'||name==='start1')duck(now,duration);
-   for(const [offset,wave,hi,lo,dur,level,q] of cue){
+   for(const [offset,wave,hi,lo,dur,level,q,pan] of cue){
     const at=now+(name==='startGo'?.042:.009)+offset,amp=ac.createGain();
     let x;
     if(wave==='noise'){
@@ -303,13 +308,25 @@
      x.frequency.setValueAtTime(hi,at);x.frequency.exponentialRampToValueAtTime(lo,at+dur*.43);
      x.connect(amp);
     }
-    amp.connect(fx);activeNodes.add(x);
-    x.onended=()=>{activeNodes.delete(x);amp.disconnect();};
+    const position=pan===undefined?null:ac.createStereoPanner?.();
+    if(position){position.pan.value=pan;amp.connect(position);position.connect(fx);}
+    else amp.connect(fx);
+    activeNodes.set(x,name);
+    x.onended=()=>{activeNodes.delete(x);amp.disconnect();position?.disconnect();};
     const stop=edge(amp,at,.008,dur*.30,dur*.62,level*scale,.38);
     x.start(at);x.stop(stop);
    }
    lastEffect=name;effectSerial++;report();
    return true;
+  }
+  function stopEffect(name){
+   if(!ac)return;
+   if(pending?.name===name)pending=null;
+   activeFx=activeFx.filter(effect=>effect.name!==name);
+   recent.delete(name);
+   for(const [voice,effect] of activeNodes){
+    if(effect===name){try{voice.stop(ac.currentTime+.018);}catch{}}
+   }
   }
   function resumed(){
    sync();
@@ -356,7 +373,7 @@
   function setEffects(on){effects=!!on;if(!effects)dropEffects();else if(!hidden)effectLevel(1);report();}
   function setHidden(value){hidden=Boolean(value);if(hidden){fanfarePending=false;dropEffects();}else if(effects)effectLevel(1);sync();}
   report();
-  return {unlock,setPhase,setEnabled,setEffects,setHidden,playEffect};
+  return {unlock,setPhase,setEnabled,setEffects,setHidden,playEffect,stopEffect};
  }
  function bindGestures(doc,player,soundControls){
   if(!player)return;
