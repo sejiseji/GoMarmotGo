@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#17231e">
   <title>GoMarmotGo!!</title>
-  <link rel="stylesheet" href="style.css?v=entry-1">
+  <link rel="stylesheet" href="style.css?v=reward-1">
   <script src="music.js?v=audio-gesture-1" defer></script>
-  <script src="race.js?v=entry-1" defer></script>
+  <script src="race.js?v=glasses-2" defer></script>
 </head>
 <body>
 <main class="game entering">
@@ -42,8 +42,8 @@
   <div id="surprises" aria-hidden="true"></div>
 
   <div id="entry"><button id="enter" class="start" type="button">タップして遊ぶ</button></div>
-  <section id="picker" hidden aria-label="マーモット選択"><div class="label">今日の推し</div><div id="runners"></div></section>
-  <section id="result" hidden aria-label="レース結果"><div class="label">レース結果</div><strong id="result-head"></strong><ol id="results"></ol></section>
+  <section id="picker" hidden aria-label="マーモット選択"><div class="label">今日の推し</div><div id="runners"></div><div class="reward-row"><span id="reward-count">1位的中 0回</span><button id="glasses" type="button" disabled aria-pressed="false" aria-label="メガネ"><span aria-hidden="true">◉–◉</span> メガネ <span id="glasses-state">2戦目から</span></button></div></section>
+  <section id="result" hidden aria-label="レース結果"><div class="label">レース結果</div><strong id="result-head"></strong><div id="result-reward" hidden role="status"></div><ol id="results"></ol></section>
   <button id="scold" type="button" hidden>コラッ！ <small id="scold-count">残り2回</small></button>
   <footer hidden>
     <div class="tools" aria-label="カメラ">

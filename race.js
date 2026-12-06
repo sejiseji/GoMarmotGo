@@ -387,13 +387,26 @@ function winnerFoodAt(drop,age,reduced=false,out={}){
  out.alpha=1-smooth((u-.88)/.12);out.size=drop.scale*mix(.88,1.10,u);
  return out;
 }
-function finishPose(rank,age,reduced=false){
+const rewardKey='go-marmot-rewards-v1';
+function raceRecord(data){
+ const hits=Number.isSafeInteger(data?.hits)&&data.hits>0?data.hits:0;
+ // A win from the earlier trial also proves at least one race was completed.
+ const completed=data?.completed===true||hits>0;
+ return {hits,completed,glasses:completed&&data?.glasses===true};
+}
+function recordFinish(profile,picked,winner,wearing){
+ const next=raceRecord(profile),hit=picked===winner,firstFinish=!next.completed;
+ next.completed=true;
+ if(hit&&next.hits<Number.MAX_SAFE_INTEGER)next.hits++;
+ return {next,hit,firstFinish,adjust:hit&&!firstFinish&&wearing===true};
+}
+function finishPose(rank,age,reduced=false,adjustGlasses=false){
  age=Math.max(0,age);
- const still={stand:0,heading:0,roll:0,lean:0,lift:0,head:0,move:0,arms:0,phase:0};
- if(rank===1)return {...still,stand:.48,head:.035};
+ const still={stand:0,heading:0,roll:0,lean:0,lift:0,head:0,move:0,arms:0,phase:0,adjust:0,glassesLift:0};
+ if(rank===1)return {...still,stand:.53,head:.025};
  if(rank===2){
   const bow=reduced?1:smooth((age-.24)/.67);
-  return {...still,stand:.66+.11*(1-bow),head:.14+bow*.63};
+  return {...still,stand:.58+.065*(1-bow),head:.11+bow*.49};
  }
  if(rank>=3){
   const drop=reduced?1:smooth((age-.10-(rank-3)*.15)/.59);
@@ -401,7 +414,7 @@ function finishPose(rank,age,reduced=false){
    roll:Math.PI*drop,lean:.035*drop,lift:.29*Math.sin(Math.PI*drop)+.075*drop,arms:drop};
  }
  if(reduced)return {...still,stand:.93,arms:.92,phase:1.45};
- const t=age%3.44, phase=t*23;
+ const period=adjustGlasses?4.26:3.44,t=age%period, phase=t*23;
  if(t<.83){
   const end=smooth((t-.54)/.29);
   return {...still,stand:mix(.86,0,end),heading:.42*Math.sin(t*9.5),roll:-.19*end,
@@ -417,11 +430,13 @@ function finishPose(rank,age,reduced=false){
   return {...still,heading:mix(-.35,Math.PI*2,u),stand:.96*u,roll:mix(-.19,0,u),
     lift:.14*(1-u)+.44*Math.sin(Math.PI*u),arms:1,phase};
  }
- const hold=smooth((t-2.60)/.24)*smooth((3.44-t)/.27);
- return {...still,stand:.87+.07*hold,heading:-.10*hold,roll:-.09*hold,lift:.02,
-   arms:.51+.45*hold,phase:1.4};
+ const hold=smooth((t-2.60)/.24)*smooth((period-t)/.27);
+ const adjust=adjustGlasses?smooth((t-2.69)/.32)*smooth((3.87-t)/.28):0;
+ const glassesLift=adjustGlasses?.052*smooth((t-3.02)/.10)*smooth((3.69-t)/.22):0;
+ return {...still,stand:.87+.07*hold,heading:-.10*hold+.12*adjust,roll:-.09*hold,lift:.02,
+   head:.075*adjust-.13*(glassesLift/.052),arms:.51+.45*hold-.54*adjust,phase:1.4,adjust,glassesLift};
 }
-if(typeof module!=='undefined')module.exports={makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,finishMarks,winnerFoodNames,makeWinnerFood,winnerFoodAt};
+if(typeof module!=='undefined')module.exports={makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,finishMarks,winnerFoodNames,makeWinnerFood,winnerFoodAt,raceRecord,recordFinish};
 
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), canvas=$('scene'), ctx=canvas.getContext('2d',{alpha:false});
@@ -481,7 +496,24 @@ let selectionPose=null, selectionSpark=null;
 function clearSelectionPose(){selectionPose=null;selectionSpark=null;delete canvas.dataset.choicePose;delete canvas.dataset.choiceSpark;}
 
 let deck=[], course, actors, world, raceMeet, raceBeetle, raceSushi, raceRush, raceNigiri, playerCalls, picked=0, mode='ready', auto=false, wide=false, leaderFollow=false;
-let ceremony=null;
+let ceremony=null,raceGlasses=-1,reward=raceRecord(null);
+try{reward=raceRecord(JSON.parse(localStorage.getItem(rewardKey)));}catch{}
+function saveReward(){try{localStorage.setItem(rewardKey,JSON.stringify(reward));}catch{}}
+function syncReward(){
+ const button=$('glasses'),unlocked=reward.completed;
+ $('reward-count').textContent='1位的中 '+reward.hits+'回';
+ button.disabled=!unlocked;
+ button.setAttribute('aria-pressed',String(reward.glasses));
+ button.title=unlocked?'推しのメガネを切り替え':'メガネは2戦目から選べます';
+ $('glasses-state').textContent=unlocked?(reward.glasses?'ON':'OFF'):'2戦目から';
+ if(glassesRacer()>=0)canvas.dataset.glasses=String(glassesRacer());else delete canvas.dataset.glasses;
+}
+function glassesRacer(){return mode==='ready'?(reward.glasses?picked:-1):raceGlasses;}
+$('glasses').addEventListener('click',()=>{
+ if(mode!=='ready'||!reward.completed)return;
+ reward={...reward,glasses:!reward.glasses};saveReward();music?.playEffect('tap');syncReward();
+});
+
 const leaderLock={id:-1,proposal:-1,since:0};
 let yaw=.96, pitch=.38, distance=9.4, camX=0, camZ=0, camY=1, last=0, now=0, raceTime=0, raceTicks=0, raceDebt=0, count=0, hudTimer=0, previousNotice='', drag=null, hit=[];
 const controls=entrants.map(([name,col],i)=>{
@@ -495,7 +527,7 @@ function choose(i){
  music?.playEffect('pick');picked=i;
  const name=nextChoicePose();selectionPose={name,at:now,side:poseRandom()<.5?-1:1};selectionSpark={at:now};
  canvas.dataset.choicePose=name;canvas.dataset.choiceSpark='on';
- const p=position(actors[i]);if(wide){camX=p.x;camZ=p.z}hud();
+ const p=position(actors[i]);if(wide){camX=p.x;camZ=p.z}hud();syncReward();
 }
 function lane(i){return (i-2.5)*1.22}
 function position(r){const s=r.s;const direction=Math.atan2(course.curve(s+.10)-course.curve(s-.10),.20);
@@ -506,14 +538,14 @@ function reset(){
   if(course===courses[deck[0]])[deck[0],deck[1]]=[deck[1],deck[0]];
  }
  course=courses[deck.shift()];const seed=nextSeed();actors=makeRace(seed);raceMeet=makeMeet(seed);raceBeetle=makeBeetle(seed);raceSushi=makeSushi(seed);raceNigiri=makeNigiri(seed);raceRush=makeRush(seed);playerCalls=makeScold(seed);world=makeWorld(nextSeed());
- ceremony=null;delete canvas.dataset.ceremony;mode='ready';music?.setPhase(musicApi.phaseFor(mode,false));raceTime=0;raceTicks=0;raceDebt=0;count=0;wide=false;leaderLock.id=-1;leaderLock.proposal=-1;previousNotice='';clearSelectionPose();clearFeed();clearSurprises();
+ ceremony=null;raceGlasses=-1;delete canvas.dataset.glassesAdjust;delete canvas.dataset.ceremony;mode='ready';music?.setPhase(musicApi.phaseFor(mode,false));raceTime=0;raceTicks=0;raceDebt=0;count=0;wide=false;leaderLock.id=-1;leaderLock.proposal=-1;previousNotice='';clearSelectionPose();clearFeed();clearSurprises();
  $('picker').hidden=!entered;$('result').hidden=true;showCount('');$('start').textContent='レース開始';$('start').disabled=false;
  $('course').textContent=course.name;$('distance').textContent=Math.round(routeLength())+' m';
  syncCameraButtons();
  const p=position(actors[picked]),middle=position(actors[2]);
  if(facePreview){camX=p.x;camZ=p.z;yaw=p.direction+.25;pitch=.19;distance=3.1;}
  else{camX=middle.x;camZ=middle.z;camY=.96;yaw=middle.direction+.30;pitch=.37;distance=13.6;}
- hud();
+ hud();syncReward();
 }
 function routeLength(){let l=0;for(let k=1;k<=course.length;k++)l+=Math.hypot(1,course.curve(k)-course.curve(k-1));return l}
 function updateCall(){
@@ -531,11 +563,15 @@ function hud(){
  for(const [i,b] of controls.entries()){b.setAttribute('aria-pressed',String(i===picked));pips[i].classList.toggle('pick',i===picked);pips[i].style.left=(2+96*clamp(actors[i].s/course.length,0,1))+'%'}
 }
 function finish(){
+ if(mode==='result')return;
  mode='result';clearSurprises();clearFeed();hud();$('result').hidden=false;$('count').textContent='';
- const ranked=order(actors);
+ const ranked=order(actors),gain=recordFinish(reward,picked,ranked[0].i,raceGlasses===picked);
+ reward=gain.next;if(gain.hit||gain.firstFinish)saveReward();syncReward();
+ const rewardLine=$('result-reward');rewardLine.hidden=!gain.hit&&!gain.firstFinish;
+ rewardLine.textContent=gain.firstFinish?'次のレースからメガネを選べます':'1位的中！ 通算 '+reward.hits+'回';
  const line=course.length+4.6, origin=pathPoint(line,0), aim=pathPoint(line+1,0);
  const angle=Math.atan2(aim[0]-origin[0],aim[2]-origin[2]);
- ceremony={at:now,angle,x:origin[0],z:origin[2],ranks:ranked.map(r=>r.i),food:makeWinnerFood(startSeed^Math.floor(now*1000)^ranked[0].i)};
+ ceremony={at:now,angle,x:origin[0],z:origin[2],ranks:ranked.map(r=>r.i),adjust:gain.adjust,food:makeWinnerFood(startSeed^Math.floor(now*1000)^ranked[0].i)};
  yaw=angle+.035;pitch=.41;camX=origin[0];camY=.36;camZ=origin[2];
  canvas.dataset.ceremony='on';syncCameraButtons();
  $('result-head').textContent=entrants[picked][0]+'、'+(ranked.findIndex(r=>r.i===picked)+1)+'位！';
@@ -561,7 +597,7 @@ function showCount(face){
 $('start').addEventListener('click',()=>{
  if(!entered)return;
  if(mode==='result'){music?.playEffect('tap');reset();return}
- if(mode==='ready'){clearSelectionPose();mode='count';count=START_COUNT;showCount(countFace(count));$('picker').hidden=true;$('start').disabled=true;$('start').textContent='観戦中';hud()}
+ if(mode==='ready'){clearSelectionPose();raceGlasses=reward.glasses?picked:-1;mode='count';syncReward();count=START_COUNT;showCount(countFace(count));$('picker').hidden=true;$('start').disabled=true;$('start').textContent='観戦中';hud()}
 });
 $('scold').addEventListener('click',()=>{
  if(mode==='race'&&requestScold(actors,picked,raceTime,playerCalls,raceMeet,raceSushi)){music?.playEffect('call');updateCall();}
@@ -908,8 +944,8 @@ function wholeBodyRig(p,heading,pose){
  return {vector,point};
 }
 function marmot(r,portrait=false,outline=false,resultRank=-1){
- const firstPolygon=polygons.length;
- const pose=resultRank<0?null:finishPose(resultRank,now-ceremony.at,panMotion.matches);
+ const firstPolygon=polygons.length,wearing=glassesRacer()===r.i;
+ const pose=resultRank<0?null:finishPose(resultRank,now-ceremony.at,panMotion.matches,ceremony.adjust);
  const p=pose?ceremonyPosition(resultRank):position(r),[name,accent,bib]=r.info, fur='#9e7959';
  if(pose){p.x+=Math.cos(p.direction)*pose.move;p.z-=Math.sin(p.direction)*pose.move;}
  const engaged=r.meet;
@@ -957,7 +993,7 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
  const stand=pose?pose.stand:portrait?(lineupShot?.08:mealPortrait?.79:.86):mix(reactionStand,.96,sprint)*(1-nap);
  const stride=pose?0:clamp(r.speed/6,0,1),cycle=r.step*1.30;
  const gather=Math.sin(cycle*2),beam=Math.sin(cycle*2+.65);
- const bob=pose?0:(.032+.031*gather)*stride*(1-stand)+Math.sin(now*2.6+r.phase)*.008*(.4+stand)+sprint*(.034+.052*Math.abs(Math.sin(cycle)))+.13*flinch+.085*plateFlinch-.094*nap+.025*raise*Math.sin(ct*9.4)-.027*relaxed;
+ const bob=pose?(resultRank===2?-.185:0):(.032+.031*gather)*stride*(1-stand)+Math.sin(now*2.6+r.phase)*.008*(.4+stand)+sprint*(.034+.052*Math.abs(Math.sin(cycle)))+.13*flinch+.085*plateFlinch-.094*nap+.025*raise*Math.sin(ct*9.4)-.027*relaxed;
  const heading=p.direction+(pose?.heading??(delta*faceTo+.58*nap)),cs=Math.cos(heading),sn=Math.sin(heading);
  const angle=1.29*stand+.062*beam*stride*(1-stand)+push*.081-.25*reach-.31*pickRoll-.30*pickBite+.12*fright-sprint*.085+.16*flinch-.13*nap, c=Math.cos(angle),s=Math.sin(angle);
  const coat=coatMix(fur,'#3d373a',.21), throat=coatMix(accent,bib,.36);
@@ -995,6 +1031,7 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
  }
  paintForm(bodyProfile,hero?26:near?20:12,pt=>toWorld(spine(pt)),paintBody,near,hero);
  const neck=spine([0,.780,.645]);neck[1]-=.11*nap;
+ if(resultRank===2)neck[2]+=.060;
  const look=pose?0:portrait?0:aside*(.84+.10*Math.sin(ct*2.6))+relaxed*.17+(nap>0?.25*nap:engaged?.056*push:stand*Math.sin(now*5.6+r.phase)*.46*(1-chew)*(1-fright)*(1-snackSit)+.037*Math.sin(cycle+r.phase)*stride*(1-stand))*(1-.84*cw);
  const roll=pose?pose.head-.19*stand:-.19*stand+.045*beam*stride*(1-stand)+reach*.46+.15*chew+.075*Math.sin(soloT*30)*chew-.24*hold+.10*push-.24*fright-.12*sprint-.19*flinch+.22*nap+.19*snackSit+.051*snackChew+.29*pickRoll+.19*Math.abs(aside)-.21*relaxed+.09*scratch,hc=Math.cos(look),hs=Math.sin(look),tc=Math.cos(roll),ts=Math.sin(roll);
  // Keep the rear connection to the neck and shorten the face forward of the eyes.
@@ -1009,6 +1046,7 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
   modelEllipse(p,heading,[...placeHead([x,y,z]),a,b,d*headDepth(z),col,tilt+roll],hero?Math.max(seg,12):seg,hero?Math.max(bands,6):bands,near)
  };
  const mouth=placeHead([0,-.116,.362]);
+ const glassRise=pose?.glassesLift||0;
  const length=sushiHere?.57*(1-.74*smooth((soloT-.95)/1.51)):0;
  const rollY=.117;
  const lifting=sushiHere?pathPoint(raceSushi.s,lane(r.i),rollY):null;
@@ -1074,11 +1112,22 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
        [slot*(.33+.30*pose.arms),.115+.36*(1-pose.stand)*Math.max(0,pedal),-.60+.40*(1-pose.stand)*pedal];
     const weight=front?pose.arms:(1-pose.stand)*pose.arms;
     for(let k=0;k<3;k++)base[k]=mix(base[k],stunt[k],weight);
+    if(front&&slot===1&&wearing&&pose.adjust>0){
+     const touch=placeHead([.225,.057+glassRise,.387]);
+     touch[0]+=.017;
+     for(let k=0;k<3;k++)base[k]=mix(base[k],touch[k],pose.adjust);
+    }
    }else if(resultRank>=3){
     const floppy=front?[slot*.41,.15,.49]:[slot*.40,.11,-.66];
     for(let k=0;k<3;k++)base[k]=mix(base[k],floppy[k],pose.arms);
-   }else if(front){
-    base[0]=slot*.25;base[1]=resultRank===1?.48:.28;base[2]=resultRank===1?-.02:-.32;
+   }else if(resultRank===1){
+    // Arms hang outside the belly instead of crossing its silhouette.
+    const numb=front?[slot*.445,.35,.215]:[slot*.355,.072,-.51];
+    for(let k=0;k<3;k++)base[k]=numb[k];
+   }else{
+    // Seat on back haunches; all four paws stay outside the chest and hips.
+    const seated=front?[slot*.260,.072,.428]:[slot*.439,.070,-.177];
+    for(let k=0;k<3;k++)base[k]=seated[k];
    }
   }
   return base
@@ -1102,7 +1151,7 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
    ]),f=>coatMix(sleeve,pads,smooth((f.band-2.1)/4.2)*.73),near,hero);
   }else modelEllipse(p,heading,[...m,.132,Math.max(.12,Math.hypot(dy,dz)*.56),.149,
    coatMix(dark,coat,.47),Math.atan2(dz,dy)],near?12:7,near?7:5,near);
-  const curl=front?stand*1.05-raise*.57+scratch*.28+.30*fright+.15*snackSit-.44*sprint:.04;
+  const curl=resultRank===1?(front?.49:.035):resultRank===2?.055:front?stand*1.05-raise*.57+scratch*.28+.30*fright+.15*snackSit-.44*sprint:.04;
   modelEllipse(p,heading,[...base,front?.093:.114,.066,front?.154:.192,front?coatMix(coat,pads,.84):pads,curl],near?10:7,near?6:4,near);
   if(far<18){
    for(let k=-1;k<=1;k++)modelEllipse(p,heading,[base[0]+k*.037,base[1]-.009,base[2]+(front?.129:.161)*Math.cos(curl),.016,.025,.045,coatMix(dark,bib,.22),curl],5,3);
@@ -1169,6 +1218,14 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
    [.014,e*.60],[-.013,e*.62],[-.034,e*.45]],coatMix(hood,coat,.45),.014);
   if(!blink&&far<12)eyePatch(side,[[.019,.002],[.030,.003],[.032,-.003],[.025,-.008],[.018,-.005]],'#c3b194',.016);
  }
+ if(wearing&&far<37){
+  const mount=q=>toWorld(placeHead(q));
+  drawSpectacles(mount,glassRise,near);
+  if(glassRise>.033){
+   const x=-.186,y=.174+glassRise,t=(glassRise-.033)/.019;
+   poly([[x,y+.068*t,.382],[x+.032*t,y,.382],[x,y-.058*t,.382],[x-.032*t,y,.382]].map(mount),'#fff4c7',-.065);
+  }
+ }
  if(outline)pickedPolys=polygons.slice(firstPolygon).filter(f=>f.layer===1);
  if(chew>.18){
   const stalk=[mouth[0],mouth[1]-.09,mouth[2]+.016];
@@ -1216,6 +1273,33 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
  }
 }
 // Small end caps and fillings are geometry, so they remain visible from orbiting cameras.
+// Open brass-and-ink rims are real mesh faces parented to the head; no tint
+// fills the lenses, so eyes and blinks stay readable in the lineup and cut-ins.
+function drawSpectacles(place,lift,near){
+ const ink='#342728',brass='#e4bc77',rim='#6f4b33';
+ const tube=(a,b,r,col)=>{
+  const dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1;
+  const x=-dy*r/n,y=dx*r/n;
+  poly([[a[0]+x,a[1]+y,a[2]],[b[0]+x,b[1]+y,b[2]],[b[0]-x,b[1]-y,b[2]],[a[0]-x,a[1]-y,a[2]]].map(place),col,-.018);
+  poly([[a[0],a[1]-r,a[2]],[b[0],b[1]-r,b[2]],[b[0],b[1]+r,b[2]],[a[0],a[1]+r,a[2]]].map(place),col,-.017);
+ };
+ const steps=near?12:8, y=.060+lift;
+ for(const side of [-1,1]){
+  const at=(i,isOuter)=>{
+   const a=i*2*Math.PI/steps, x=side*.130+Math.cos(a)*(isOuter?.116:.091);
+   return [x,y+Math.sin(a)*(isOuter?.100:.075),.331+.098*(1-Math.min(1,Math.abs(x)/.251))];
+  };
+  for(let i=0;i<steps;i++){
+   const next=i+1,a=at(i,true),b=at(next,true),c=at(next,false),d=at(i,false);
+   poly([a,b,c,d].map(place),i<steps*.42?brass:ink,-.025);
+   const rear=q=>[q[0],q[1],q[2]-.035];
+   poly([rear(a),a,b,rear(b)].map(place),rim,-.012);
+  }
+  tube([side*.241,y+.026,.342],[side*.260,y+.034,.201],.017,ink);
+  tube([side*.260,y+.034,.201],[side*.233,.099+lift*.45,-.122],.013,rim);
+ }
+ const mid=[0,y+.032,.440];tube([-.025,y+.015,.419],mid,.014,brass);tube(mid,[.025,y+.015,.419],.014,brass);
+}
 function drawRoll(toWorld,center,length,radius,twist=0,vertical=0){
  const c=Math.cos(twist),s=Math.sin(twist),ct=Math.cos(vertical*Math.PI*.5),st=Math.sin(vertical*Math.PI*.5);
  const pt=(x,y,z)=>{
@@ -1380,7 +1464,7 @@ function paintPolys(out,edge=null,light=null){
  if(edge)drawOutline(out,edge);
 }
 function cardPortrait(id,mode,side=0){
- const key=id+':'+mode+':'+side;
+ const key=id+':'+mode+':'+side+':'+(glassesRacer()===id?1:0);
  if(portraitCache.has(key))return portraitCache.get(key);
  const img=document.createElement('canvas');img.width=148;img.height=96;
  const out=img.getContext('2d');
@@ -1652,6 +1736,8 @@ function winnerStars(out,p,age,reduced){
 }
 function renderCeremony(dt){
  const w=canvas.width,h=canvas.height,age=now-ceremony.at;
+ const tweaking=ceremony.adjust&&finishPose(0,age,panMotion.matches,true).adjust>.80;
+ if(tweaking)canvas.dataset.glassesAdjust='on';else delete canvas.dataset.glassesAdjust;
  if(auto&&!drag&&!panMotion.matches){
   const want=ceremony.angle+.20*Math.sin(age*.55);
   yaw+=Math.atan2(Math.sin(want-yaw),Math.cos(want-yaw))*(1-Math.exp(-dt*3));
