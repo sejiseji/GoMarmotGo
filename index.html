@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#17231e">
   <title>GoMarmotGo!!</title>
-  <link rel="stylesheet" href="style.css?v=reward-1">
+  <link rel="stylesheet" href="style.css?v=outfits-1">
   <script src="music.js?v=audio-gesture-1" defer></script>
-  <script src="race.js?v=glasses-2" defer></script>
+  <script src="race.js?v=outfits-1" defer></script>
 </head>
 <body>
 <main class="game entering">
@@ -42,7 +42,12 @@
   <div id="surprises" aria-hidden="true"></div>
 
   <div id="entry"><button id="enter" class="start" type="button">タップして遊ぶ</button></div>
-  <section id="picker" hidden aria-label="マーモット選択"><div class="label">今日の推し</div><div id="runners"></div><div class="reward-row"><span id="reward-count">1位的中 0回</span><button id="glasses" type="button" disabled aria-pressed="false" aria-label="メガネ"><span aria-hidden="true">◉–◉</span> メガネ <span id="glasses-state">2戦目から</span></button></div></section>
+  <section id="picker" hidden aria-label="マーモット選択"><div class="label">今日の推し</div><div id="runners"></div><div class="reward-row"><span class="label">おそろい衣装</span><span id="reward-count">1位的中 0回</span></div>
+    <div class="outfit-choices" aria-label="全員の衣装">
+      <button id="glasses" type="button" disabled aria-pressed="false" aria-label="メガネ">メガネ <small id="glasses-state">2戦目から</small></button>
+      <button id="mustache" type="button" disabled aria-pressed="false" aria-label="ヒゲメガネ">ヒゲメガネ <small id="mustache-state">3戦目から</small></button>
+      <button id="hat" type="button" disabled aria-pressed="false" aria-label="黒ハット">黒ハット <small id="hat-state">4戦目から</small></button>
+    </div></section>
   <section id="result" hidden aria-label="レース結果"><div class="label">レース結果</div><strong id="result-head"></strong><div id="result-reward" hidden role="status"></div><ol id="results"></ol></section>
   <button id="scold" type="button" hidden>コラッ！ <small id="scold-count">残り2回</small></button>
   <footer hidden>

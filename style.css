@@ -243,8 +243,10 @@ footer button{white-space:nowrap;padding-inline:8px}
  margin-top:7px;padding-top:5px;border-top:1px solid var(--line);
 }
 #reward-count{font-size:12px;color:#f0d49b;font-weight:750;font-variant-numeric:tabular-nums}
-#glasses{font-size:12px;white-space:nowrap}
-#glasses-state{margin-inline-start:3px;color:var(--muted);font-size:10px}
+.outfit-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:5px}
+.outfit-choices button{font-size:12px;white-space:nowrap;padding:4px;line-height:1.2}
+.outfit-choices small{display:block;margin-top:2px;color:var(--muted);font-size:10px}
+.outfit-choices [aria-pressed=true] small{color:#f2cc7f}
 #result-reward{
  font-size:12px;font-weight:800;color:#ffe2a0;margin:0 0 5px;
 }
