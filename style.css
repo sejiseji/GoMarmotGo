@@ -9,6 +9,8 @@
 body{margin:0;overflow:hidden;background:#17231e;color:var(--ink);font:500 15px/1.35 system-ui,-apple-system,sans-serif}
 .game{position:relative;isolation:isolate;width:100%;height:100vh;height:100dvh;min-height:280px;overflow:hidden}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+/* Fit an unchanged pixel grid even if relayout precedes buffer allocation. */
+#scene{position:absolute;inset:0;object-fit:cover}
 button{
   border:1px solid var(--line);border-radius:7px;background:#24382e;color:var(--ink);
   min-height:44px;padding:5px 10px;font:650 13px/1.15 system-ui,-apple-system,sans-serif;
@@ -217,7 +219,7 @@ footer button{white-space:nowrap;padding-inline:8px}
  border-block:1px solid #f6e6a95a;box-shadow:0 5px 14px #14251e4d;
  -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
  mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
-#lineup-pan canvas{width:100%;height:100%;pointer-events:none;touch-action:auto}
+#lineup-pan canvas{position:absolute;inset:0;object-fit:cover;pointer-events:none;touch-action:auto}
 @media(max-height:460px){#lineup-pan{top:51%;height:clamp(40px,12dvh,55px);width:min(78vw,475px)}}
 
 /* The results stand beside the ceremony in a short, wide view instead of hiding the dancers' paws. */

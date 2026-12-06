@@ -520,10 +520,32 @@ function interiorJointBits(x,y,z){
  }
  return hits;
 }
-if(typeof module!=='undefined')module.exports={makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,podiumPose,partyConfetti,partyBeat,advanceParty,finishMarks,winnerFoodNames,makeWinnerFood,winnerFoodAt,raceRecord,recordFinish,outfitAllowed,costumeDance,interiorJointBits,torsoCores,bodyProfile};
+// Both dimensions share one scale so a square world pixel stays square.
+function rasterSize(w,h,maxW=770,maxH=560){
+ if(!(w>0&&h>0&&Number.isFinite(w)&&Number.isFinite(h)))return null;
+ const scale=Math.min(1,maxW/w,maxH/h);
+ return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))];
+}
+function fitRaster(canvas,w,h,maxW,maxH){
+ const dims=rasterSize(w,h,maxW,maxH);
+ if(!dims)return false; // Dormant or hidden: keep the last usable buffer.
+ const [nw,nh]=dims;
+ if(canvas.width!==nw)canvas.width=nw;
+ if(canvas.height!==nh)canvas.height=nh;
+ return true;
+}
+// Map input through the same centered, uniform cover scale as CSS.
+function rasterPoint(rect,w,h,clientX,clientY){
+ const scale=Math.max(rect.width/w,rect.height/h);
+ if(!(scale>0&&Number.isFinite(scale)))return null;
+ return [w/2+(clientX-rect.left-rect.width/2)/scale,
+         h/2+(clientY-rect.top-rect.height/2)/scale];
+}
+if(typeof module!=='undefined')module.exports={rasterSize,fitRaster,rasterPoint,makeRace,makeMeet,makeBeetle,makeSushi,makeNigiri,makeRush,rushRate,normalPace,makeScold,canScold,requestScold,simulate,newStartles,newCutIns,order,courses,countFace,START_COUNT,lineupPan,choicePoseBag,previewPose,frontCameraTarget,packShot,packDistance,finishPose,podiumPose,partyConfetti,partyBeat,advanceParty,finishMarks,winnerFoodNames,makeWinnerFood,winnerFoodAt,raceRecord,recordFinish,outfitAllowed,costumeDance,interiorJointBits,torsoCores,bodyProfile};
 
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), canvas=$('scene'), ctx=canvas.getContext('2d',{alpha:false});
+const stage=canvas.closest('main');
 const bgmButton=$('music'),seButton=$('effects'),musicApi=window.MarmotMusic;
 const panStrip=$('lineup-pan'),panCanvas=panStrip.querySelector('canvas');
 let entered=false;
@@ -707,7 +729,7 @@ canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return
  drag.total+=Math.abs(dx)+Math.abs(dy);if(drag.total>4){yaw-=dx*.011;pitch=clamp(pitch+dy*.006,.16,1.15)}
  drag.x=e.clientX;drag.y=e.clientY});
 canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;
- if(drag.total<=4&&mode==='ready'){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;
+ if(drag.total<=4&&mode==='ready'){const [x,y]=rasterPoint(canvas.getBoundingClientRect(),canvas.width,canvas.height,e.clientX,e.clientY)??[Infinity,Infinity];
  const close=hit.map(o=>({...o,d:Math.hypot(x-o.x,y-o.y)})).sort((a,b)=>a.d-b.d)[0];if(close&&close.d<30)choose(close.i)}
  drag=null});
 canvas.addEventListener('pointercancel',()=>{drag=null});canvas.addEventListener('lostpointercapture',()=>{drag=null});
@@ -1756,8 +1778,7 @@ function renderLineupPan(){
  if(!panContext||!panDirty&&now-panRefresh<.031)return;
  panRefresh=now;
  if(panDirty){
-  const w=panCanvas.clientWidth,h=panCanvas.clientHeight,scale=Math.min(1,500/Math.max(w,1));
-  panCanvas.width=Math.max(1,Math.round(w*scale));panCanvas.height=Math.max(1,Math.round(h*scale));
+  if(!fitRaster(panCanvas,panStrip.clientWidth,panStrip.clientHeight,500,Infinity))return;
   panDirty=false;
  }
  const w=panCanvas.width,h=panCanvas.height,first=position(actors[0]),last=position(actors[actors.length-1]);
@@ -2059,13 +2080,31 @@ function render(dt){
   }
  }
 }
+let stageW=0,stageH=0,resizeDue=true,nextSizeAudit=0;
 function size(){
- const w=canvas.clientWidth,h=canvas.clientHeight;
- const f=Math.min(1,560/h,770/w);const nw=Math.max(1,Math.round(w*f)),nh=Math.max(1,Math.round(h*f));
- if(canvas.width!==nw||canvas.height!==nh){canvas.width=nw;canvas.height=nh}
+ const w=stage.clientWidth,h=stage.clientHeight;
+ if(w!==stageW||h!==stageH)panDirty=true;
+ stageW=w;stageH=h;
+ // Safari can lay out a restored page after its first resize signal.
+ // Retry while unmeasurable; don't replace a valid canvas with a 1×1 buffer.
+ resizeDue=!fitRaster(canvas,stageW,stageH);
+ return !resizeDue;
 }
-addEventListener('resize',()=>{size();panDirty=true;});
+function scheduleSize(){resizeDue=true;panDirty=true;}
+addEventListener('resize',scheduleSize);
+addEventListener('pageshow',scheduleSize);
+window.visualViewport?.addEventListener('resize',scheduleSize);
+document.addEventListener('visibilitychange',scheduleSize);
+if(typeof ResizeObserver==='function'){
+ const observer=new ResizeObserver(scheduleSize);
+ observer.observe(stage);
+ observer.observe(panStrip);
+}
 function frame(ms){
+ // Audit layout even if an embedded browser never delivered resize.
+ if(resizeDue||ms>=nextSizeAudit){
+  size();nextSizeAudit=ms+250;
+ }else fitRaster(canvas,stageW,stageH);
  const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;now+=dt;
  if(selectionSpark&&now-selectionSpark.at>=.72){selectionSpark=null;delete canvas.dataset.choiceSpark;}
  if(selectionPose&&!previewPose(selectionPose.name,now-selectionPose.at)){selectionPose=null;delete canvas.dataset.choicePose;}
@@ -2116,7 +2155,7 @@ function frame(ms){
  }
  if(now>hudTimer){hud();hudTimer=now+.12}
  if(ceremony?.party)advanceParty(ceremony.party,now-ceremony.at,!document.hidden,()=>music?.playEffect('podiumParty'));
- tickSurprises();tickFeed();render(dt);renderLineupPan();requestAnimationFrame(frame);
+ tickSurprises();tickFeed();if(!resizeDue){render(dt);renderLineupPan();}requestAnimationFrame(frame);
 }
 size();reset();requestAnimationFrame(frame);
 }
