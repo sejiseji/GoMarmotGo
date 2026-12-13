@@ -801,12 +801,82 @@ const trailStart=-25,trailStep=2.8;
 function strip(s,t,a,b,c,d,y=0){
  return [pathPoint(s,a,y),pathPoint(s,b,y),pathPoint(t,d,y),pathPoint(t,c,y)];
 }
+// Build once per course. The same vertices stay on the ground as the camera turns.
+// A separate generator leaves all the route, scenery and race draws untouched.
+function groundDetail(seed,edge){
+ const rnd=rng(seed^0x1946dd72), chunks=[];
+ const rock=course.decor==='rock';
+ const turf=rock?['#7f724f','#b59b66','#725d40']:course.grass;
+ const [sand,,light,dark]=course.dirt;
+ const pale=tint(light,1.12), soil=tint(dark,.86);
+ for(let s=trailStart;s<course.length+26;s+=trailStep){
+  const t=s+trailStep, u=s+(.32+rnd()*.36)*trailStep;
+  const faces=[], add=(points,color,layer)=>faces.push([points,color,layer]);
+  const ground=(z,d)=>pathPoint(z,d,.024);
+  // Broken shoulders of light sand, with a narrow darker lip beneath the turf.
+  for(const side of [-1,1]){
+   const verge=(z,x)=>ground(z,edge(z,side)+side*x);
+   const a=verge(s,.04),b=verge(t,.04),c=verge(u,-.16-rnd()*.47);
+   add([a,b,c,verge(s+.21,-.14)],pale+'58',.032);
+   add([c,b,verge(t-.14,-.09)],soil+'35',.033);
+   add([verge(s,.36),verge(s,.58),verge(u,.73),verge(t,.46),verge(u,.29)],turf[2]+'90',.014);
+   const g=verge(u,.40),h=verge(s,.55),i=verge(u-3.3+rnd()*5,1.05+rnd()*3.3),j=verge(t+.8,rnd()*2+.74);
+   add([h,i,g],turf[0]+'6e',.004);
+   add([g,i,j,verge(t,.49)],turf[rnd()<.46?1:0]+'66',.005);
+   add([j,i,verge(u-3+rnd()*6,4+rnd()*6)],turf[0]+'45',.003);
+   add([verge(u,.46),verge(t,.52),verge(t-.45,.16)],turf[0]+'ce',.036);
+   // Flat, angular blades in small fans. No blade overhangs the racing line.
+   for(let k=0;k<(rock?2:3);k++){
+    const z=s+rnd()*trailStep,d=edge(z,side)+side*(k?.93+rnd()*2.9:.46+rnd()*.36);
+    const height=(.12+rnd()*.19)*(rock?.82:1);
+    const left=pathPoint(z-.13,d),right=pathPoint(z+.11,d);
+    add([left,right,pathPoint(z-.22,d+side*.08,height*.74)],turf[2],.08);
+    add([left,right,pathPoint(z+.075,d+side*.11,height)],turf[1],.081);
+    add([ground(z-.05,d-.07),ground(z+.13,d+.06),pathPoint(z+.26,d-.10*side,height*.66)],turf[0],.082);
+   }
+  }
+  // Long patches of compacted soil. Keep the center open and vary the spacing.
+  for(let k=0;k<5;k++){
+   const z=s+trailStep*rnd(), d=(rnd()-.5)*7.45;
+   const l=.42+rnd()*1.88, w=.08+rnd()*.39;
+   add([ground(z-.22,d),ground(z,d-w),ground(z+l*.75,d-w*.33),
+     ground(z+l,d+w*.18),ground(z+.18,d+w*.5)],k%2?pale+'35':soil+'24',.029);
+  }
+  // Little pairs of flecks catch the light on one side. Most lie near the edges.
+  for(let k=0;k<5;k++){
+   const z=s+trailStep*rnd(), d=k<2?(rnd()-.5)*6.7:(rnd()<.5?-1:1)*(3.22+rnd()*1.01);
+   const a=.028+rnd()*.066, b=a*(1.04+rnd()*.86);
+   const l=ground(z-b,d),r=ground(z+b,d+a*.38),tip=ground(z,d-a);
+   add([l,tip,r,ground(z,d+a*.93)],soil+'8e',.052);
+   add([l,tip,r],pale+'cc',.053);
+   add([ground(z+.18,d+.11),ground(z+.32,d+.13),ground(z+.24,d+.18)],soil+'83',.052);
+  }
+  chunks.push({center:ground(s+trailStep*.5,0),faces});
+ }
+ return chunks;
+}
+function drawGroundDetail(start,end){
+ for(let k=start;k<end;k++){
+  const {center,faces}=world.detail[k], z=transform(center)[2];
+  if(z< -9||z>41)continue;
+  const fade=smooth((41-z)/18);
+  for(const [points,color,layer] of faces){
+   let ink=color;
+   if(fade<1){
+    const alpha=color.length===7?255:parseInt(color.slice(7),16);
+    ink=color.slice(0,7)+Math.round(alpha*fade).toString(16).padStart(2,'0');
+   }
+   poly(points,ink,0,layer);
+  }
+ }
+}
+
 function makeWorld(seed){
  const r=rng(seed), trail=[], scuffs=[], scenery=[], marks=[];
  const [,verge,lightDirt,darkDirt]=course.dirt;
  const edge=(z,side)=>side*(4.36+.14*Math.sin(z*.61+side*1.5)+.10*Math.sin(z*.23));
  for(let s=trailStart;s<course.length+26;s+=trailStep){
-  const t=s+trailStep+.042,l=edge(s,-1),rr=edge(s,1),ll=edge(t,-1),rt=edge(t,1);
+  const t=s+trailStep+.12,l=edge(s,-1),rr=edge(s,1),ll=edge(t,-1),rt=edge(t,1);
   // The running surface is continuous; lightly irregular boundaries, not crosswise bands.
   trail.push([strip(s,t,l,rr,ll,rt,.011),strip(s,t,l-.50,l+.045,ll-.50,ll+.045,.008),strip(s,t,rr-.045,rr+.50,rt-.045,rt+.50,.008)]);
  }
@@ -893,7 +963,7 @@ function makeWorld(seed){
   }
   marks.push({s,faces});
  }
- return {trail,scuffs,scenery,marks,verge,gradients:new Map()};
+ return {trail,scuffs,scenery,marks,verge,detail:groundDetail(seed,edge),footprints:makeFootprints(seed),sparkles:makeSparkles(seed),gradients:new Map()};
 }
 // Low-frequency alpine profiles in repeating normalized space. Each layer drifts independently.
 const hills=[
@@ -937,6 +1007,7 @@ function track(){
   const [middle,left,right]=world.trail[k];
   poly(left,world.verge,0,.01);poly(right,world.verge,0,.01);poly(middle,course.dirt[0],0,.02);
  }
+ drawGroundDetail(start,end);
  for(const {s,face,color} of world.scuffs)if(s>camZ-43&&s<camZ+48)poly(face,color,0,.04);
  for(const {s,faces} of world.marks)if(s>camZ-55&&s<camZ+75)for(const [points,color,layer] of faces)poly(points,color,0,layer);
 }
@@ -1069,6 +1140,191 @@ function wholeBodyRig(p,heading,pose){
  };
  return {vector,point};
 }
+// Per-race renderer state. Two rear paw contacts, six reusable flecks per runner.
+function makeFootprints(seed){
+ return entrants.map((_,i)=>({
+  draw:rng(seed^0x51d1fe03^Math.imul(i+1,0x83769)),
+  raised:[false,false], cursor:0, flecks:Array.from({length:6},()=>({end:0}))
+ }));
+}
+function groundOval(x,z,cs,sn,rx,rz,ink,layer){
+ const ring=[];
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,u=Math.cos(a)*rx,w=Math.sin(a)*rz;
+  ring.push(v(x+cs*u+sn*w,.04,z-sn*u+cs*w));
+ }
+ poly(ring,ink,0,layer);
+}
+function bodyShade(p,cs,sn,stand,bob,near){
+ const back=.11+.48*stand, x=p.x-sn*back,z=p.z-cs*back;
+ const reach=.98-.39*stand, float=smooth((bob+.02)/.15);
+ groundOval(x+.075,z-.065,cs,sn,.63,reach+.13,'#472e2430',.20);
+ if(near){
+  groundOval(x,z,cs,sn,.51,reach,'#422b263b',.201);
+  groundOval(x,z,cs,sn,.37,reach*.78,fadeInk('#38221c',.25-.14*float),.202);
+ }
+}
+function fadeInk(ink,opacity){
+ return ink+Math.round(opacity*255).toString(16).padStart(2,'0');
+}
+function pawShade([x,y,z],cs,sn,front){
+ // Pads have a vertical radius of .066. Their compact contact core falls
+ // away first, leaving a faint broad patch until the paw has lifted clear.
+ const h=Math.max(0,y-.087);
+ if(h>=.17)return;
+ const w=front?.133:.158, l=front?.19:.24;
+ groundOval(x,z,cs,sn,w+.36*h,l+.28*h,fadeInk('#36231c',.26*(1-smooth(h/.17))),.212);
+ if(h<.071)groundOval(x,z,cs,sn,w*.78,l*.78,fadeInk('#291c19',.56*(1-smooth(h/.071))),.213);
+}
+// Read the two rear pad positions from the animated model. A held pad can
+// trigger only once, including during the very first stride out of the gate.
+function rearStrike(trail,side,[x,y,z],cs,sn,speed,sprint){
+ const foot=side===1?1:0;
+ if(y>.126)trail.raised[foot]=true;
+ if(y>.096||!trail.raised[foot])return;
+ trail.raised[foot]=false;
+ const dash=sprint>.47, draw=trail.draw, force=clamp(speed/6,.68,1.10);
+ // The shorter inside pair dissipates by the next footfall. The traveling
+ // pair crosses one more step. Both gaits reuse the original six slots.
+ const span=Math.PI/(1.65*1.30*speed);
+ for(let j=0;j<(dash?4:2);j++){
+  const f=trail.flecks[trail.cursor];
+  trail.cursor=(trail.cursor+1)%trail.flecks.length;
+  const inner=dash&&j<2, chip=(j&1)===1;
+  const back=speed*((chip?.53:.24)+draw()*.11)*(inner?.51:1);
+  const lateral=side*((chip?.46:1.18)+draw()*.52)*(inner?-1:1);
+  f.x=x-sn*.15;f.z=z-cs*.15;
+  f.vx=cs*lateral-sn*back;f.vz=-sn*lateral-cs*back;
+  f.start=raceTime;
+  f.dash=dash;f.chip=chip;
+  f.life=dash?Math.min(inner?.17:.345,span*(inner?1.09:1.93)):(chip?.33:.39);
+  f.end=raceTime+f.life;
+  f.r=(chip?.127:.225)*(dash?1.72:1)*(inner?.79:1)*force*(.92+.16*draw());
+  f.h=(chip?.52:.18)*(dash?1.64:1)*(inner?.51:1)*force*(.90+.20*draw());
+  f.turn=(draw()-.5)*.8;f.spin=side*(1.4+draw()*1.7);
+  f.ink=tint(course.dirt[3],chip?.67:.94);
+  f.light=tint(course.dirt[2],chip?1.07:inner?1.20:1.31);
+ }
+}
+function drawKicks(trail){
+ for(const f of trail.flecks){
+  if(f.end<=raceTime)continue;
+  const age=raceTime-f.start,t=age/f.life;
+  const x=f.x+f.vx*age,z=f.z+f.vz*age;
+  const arc=4*t*(1-t),fade=1-smooth((t-.48)/.52);
+  const size=f.r*(f.chip?1-.31*t:.67+.61*smooth(t*2.1));
+  const y=.035+size*(f.chip?.71:.49)+f.h*arc;
+  if(fade<.016)continue;
+  // Project in world space so a turning view preserves the launch point
+  // and a receding clod gets smaller. Stay beneath every runner and prop.
+  if(!f.chip){
+   const width=size*(.84-.23*arc);
+   groundOval(x,z,1,0,width,width*.78,fadeInk('#653b26',(.23-.11*arc)*fade),.215);
+  }
+  const angle=f.turn*(f.chip?1:.31)+(f.chip?f.spin*t:0);
+  const c=Math.cos(angle)*size,s=Math.sin(angle)*size;
+  const point=(u,w)=>{
+   const a=u*c-w*s,b=u*s+w*c;
+   return [x+camera.right[0]*a+camera.up[0]*b,y+camera.up[1]*b,z+camera.right[2]*a+camera.up[2]*b];
+  };
+  const alpha=fade*(f.chip?.99:.89);
+  if(f.chip){
+   const a=point(-.88,-.12),b=point(-.29,.83),tip=point(.84,.45),d=point(.62,-.54),e=point(-.23,-.71);
+   poly([a,b,tip,d,e],fadeInk(f.ink,alpha),0,.237);
+   poly([a,b,tip,point(.23,.04)],fadeInk(f.light,alpha),0,.238);
+  }else{
+   // A low, rolling scallop, with a sunlit crown and a shaded underside.
+   const a=point(-1.15,-.14),b=point(-.92,.37),d=point(-.56,.44),e=point(-.24,.79);
+   const g=point(.25,.76),h=point(.59,.39),i=point(.91,.32),j=point(1.12,-.12);
+   poly([a,b,d,e,g,h,i,j,point(.69,-.55),point(-.76,-.54)],fadeInk(f.ink,alpha),0,.23);
+   poly([a,b,d,e,g,h,i,j,point(.51,-.22),point(.05,-.09),point(-.53,-.28)],fadeInk(f.light,alpha),0,.231);
+   poly([d,e,g,point(.43,.56),point(-.11,.55)],fadeInk('#fff2cf',.81*fade),0,.232);
+  }
+ }
+}
+
+// A separate stream per runner. Six packets of seven colours cover 0.4 s.
+// Only the renderer owns this state. No course, footfall or race draws are used.
+const prism=['#ff3769','#ff8526','#ffe52d','#40f594','#2deaff','#5882ff','#ca68ff'];
+function makeSparkles(seed){
+ return entrants.map((_,i)=>({
+  draw:rng(seed^0x6a47c21d^Math.imul(i+1,0x769ccb)),
+  next:0,until:0,cursor:0,
+  slots:Array.from({length:42},()=>({start:-Infinity,end:0}))
+ }));
+}
+// Cache both silhouettes, their coloured edges and their light falloff once.
+let sparkAtlas;
+function makeSparkAtlas(){
+ const img=document.createElement('canvas');
+ img.width=64*prism.length;img.height=128;
+ const g=img.getContext('2d');
+ for(let i=0;i<prism.length;i++)for(const star of [false,true]){
+  g.save();g.translate(i*64+32,star?96:32);
+  const col=prism[i],glow=g.createRadialGradient(0,0,0,0,0,32);
+  glow.addColorStop(0,col+'ea');glow.addColorStop(.43,col+'80');glow.addColorStop(1,col+'00');
+  g.fillStyle=glow;g.fillRect(-32,-32,64,64);
+  const shape=(size,ink)=>{
+   g.beginPath();
+   if(star){
+    g.moveTo(0,-size);
+    for(let k=0;k<4;k++){
+     g.quadraticCurveTo(size*.14,-size*.14,size,0);g.rotate(Math.PI/2);
+    }
+   }else g.arc(0,0,size,0,2*Math.PI);
+   g.fillStyle=ink;g.fill();
+  };
+  shape(star?31:21,col);
+  shape(star?19:10,'#fffff3');
+  g.restore();
+ }
+ return img;
+}
+function dashSparkles(r,p,cs,sn,active){
+ const trail=world.sparkles[r.i];
+ if(panMotion.matches){
+  if(trail.until)for(const f of trail.slots)f.end=0;
+  trail.until=trail.next=0;
+  return;
+ }
+ if(!active)trail.next=0;
+ else if(raceTicks>=trail.next){
+  trail.next=(trail.next||raceTicks)+4;
+  const draw=trail.draw,shift=Math.floor(draw()*7),side=draw()<.5?-1:1;
+  for(let j=0;j<7;j++){
+   const f=trail.slots[trail.cursor];
+   trail.cursor=(trail.cursor+1)%trail.slots.length;
+   const u=side*(j%2?-1:1),across=u*(.50+.44*draw()),behind=1.17*draw()-.13;
+   f.x=p.x+cs*across-sn*behind;f.z=p.z-sn*across-cs*behind;
+   f.y=.91+((j*3%7)+draw())*.238;
+   const lateral=u*(.12+.83*draw()),back=.58+draw()*1.52;
+   f.vx=cs*lateral-sn*back;f.vz=-sn*lateral-cs*back;f.vy=.18+draw()*.93;
+   f.start=raceTime;f.end=raceTime+.40;
+   f.hue=(j+shift)%7;f.star=j%2===0;
+   f.radius=j===2?.285+draw()*.065:f.star?.153+draw()*.102:.053+draw()*.046;
+   f.phase=draw()*Math.PI*2;f.rate=20+draw()*19;
+   trail.until=f.end;
+  }
+ }
+ if(raceTime>=trail.until)return;
+ sparkAtlas??=makeSparkAtlas();
+ for(const f of trail.slots){
+  if(raceTime>=f.end)continue;
+  const age=raceTime-f.start,t=age/.40;
+  const q=transform([f.x+age*f.vx,f.y+age*f.vy,f.z+age*f.vz]);
+  if(q[2]<.35)continue;
+  const [x,y]=screen(q);
+  const pulse=.5+.5*Math.cos(f.phase+age*f.rate);
+  const fade=(.52+.48*smooth(t/.13))*(1-smooth((t-.43)/.57));
+  const opacity=fade*(.43+.57*pulse);
+  const size=Math.min(targetCanvas.height*.043,f.radius*camera.focal/q[2])*(.68+.36*pulse)*(1-.27*t);
+  if(opacity<.025||size<.49||x+size<0||x-size>targetCanvas.width||y+size<0||y-size>targetCanvas.height)continue;
+  // Paint behind the whole pack and the course markers, above the dust.
+  polygons.push({layer:.245,z:q[2],p:[x-size,y-size,size*2,f.hue*64,f.star?64:0,opacity]});
+ }
+}
+
+
 function marmot(r,portrait=false,outline=false,resultRank=-1){
  const firstPolygon=polygons.length,outfit=outfitNow(),wearing=outfit==='glasses'||outfit==='mustache';
  const afterGoal=mode==='race'&&!portrait&&Number.isFinite(r.finished)?raceTime-r.finished:Infinity;
@@ -1173,16 +1429,12 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
   }
  });
  if(!portrait){
- disc(p.x-.05,.035,p.z-.07,.59,.91,'#1b282347',.15,.2);
- if(far<20)disc(p.x,.042,p.z-.055,.435,.67,'#1b262250',.13,.2);
- if(r.i===picked&&!pose)disc(p.x,.07,p.z,.705,.86,bib+'53',.08,.2);
- if(sprint>.38){
-  for(let i=0;i<3;i++){
-   const t=(now*6+i/3)%1;
-   const [x,_,z]=toWorld([Math.sin(i*7+cycle)*.16,.025,-.63-t*.66]);
-   disc(x,.061,z,(.047+t*.074)*sprint,(.027+t*.043)*sprint,'#ead0a1'+Math.round((1-t)*130).toString(16).padStart(2,'0'),0,.22);
-  }
+ if(resultRank<0)bodyShade(p,cs,sn,stand,bob,far<20);
+ else{
+  disc(p.x-.05,.035,p.z-.07,.59,.91,'#1b282347',.15,.2);
+  if(far<20)disc(p.x,.042,p.z-.055,.435,.67,'#1b262250',.13,.2);
  }
+ if(r.i===picked&&!pose)disc(p.x,.07,p.z,.705,.86,bib+'53',.08,.205);
  const tailSide=Math.sin(cycle*.66+r.phase)*.09*stride*(1-stand)+push*.035;
  paintForm(tailProfile,near?12:8,([x,y,z])=>toWorld([x+tailSide*clamp((-.79-z)*1.6,0,1),y+bob*.5,z+.07*stand]),f=>coatMix(dark,coat,.30+Math.max(0,f.elevation)*.32),near);
  }
@@ -1211,6 +1463,13 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
   sn*(lifting[0]-p.x)+cs*(lifting[2]-p.z)]:null;
  const held=sushiHere?localGround.map((n,i)=>mix(n,[mouth[0],mouth[1]-.043-length*.42+.01*snackChew,mouth[2]+.038][i],liftRoll)):null;
  if(!portrait){
+ const trail=world.footprints[r.i];
+ const kicking=mode==='race'&&!pose&&r.finished===Infinity&&r.speed>1.6&&r.stop<.23&&
+  !engaged&&!r.left&&raceTime>=(r.plateUntil||0)&&!panMotion.matches;
+ if(!kicking){
+  trail.raised.fill(false);
+  for(const f of trail.flecks)f.end=0;
+ }
  const foot=(slot,front)=>{
   const phase=cycle+(slot===1?Math.PI:0)+(front?.72*Math.PI:0);
   const motion=stride*(1-stand), lift=Math.max(0,Math.cos(phase))*.160*motion;
@@ -1306,6 +1565,12 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
  };
  for(const side of [-1,1])for(const front of [false,true]){
   const base=foot(side,front);
+  if(resultRank<0){
+   const pad=toWorld(base);
+   if(far<22)pawShade(pad,cs,sn,front);
+   // Propulsion comes from the rear pair in both gaits. Never use swinging hands.
+   if(!front&&kicking)rearStrike(trail,side,pad,cs,sn,r.speed,sprint);
+  }
   const root=spine([side*(front?.322:.365),front?.48:.44,front?.31:-.57]);
   if(!front){
    const thigh=spine([side*.395,.44,-.55]);
@@ -1333,6 +1598,8 @@ function marmot(r,portrait=false,outline=false,resultRank=-1){
    for(let k=-1;k<=1;k++)modelEllipse(p,heading,[base[0]+k*.037,base[1]-.009,base[2]+(front?.129:.161)*Math.cos(curl),.016,.025,.045,coatMix(dark,bib,.22),curl],5,3);
   }
  }
+  if(kicking)drawKicks(trail);
+  if(mode==='race')dashSparkles(r,p,cs,sn,kicking&&r.rushEnd>raceTime&&sprint>.67);
  }
  paintForm(headProfile,hero?28:near?22:14,pt=>toWorld(placeHead(pt)),f=>{
   const lip=smooth((.22-f.elevation)/.48)*clamp((f.band-2)*.16-f.elevation*.16,0,.61);
@@ -1674,6 +1941,11 @@ function paintPolys(out,edge=null,light=null){
  for(const {p,color,skin,layer,z} of polygons){
   if(light&&layer>=.2){light(out);light=null;}
   if(edge&&layer>=1&&z<=edge.z){drawOutline(out,edge);edge=null}
+  if(layer===.245){
+   const [x,y,d,u,w,alpha]=p;
+   out.globalAlpha=alpha;out.drawImage(sparkAtlas,u,w,64,64,x,y,d,d);out.globalAlpha=1;
+   continue;
+  }
   tracePoly(out,p);
   const fill=skinFill(out,p,skin,color);
   if(skin){out.strokeStyle=fill;out.lineWidth=.58;out.lineJoin='round';out.stroke();}
