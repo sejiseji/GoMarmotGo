@@ -24,3 +24,6 @@ node validation/baby-smooth-bake.mjs
 ```
 
 Optional Rust rebuild: install the `wasm32-unknown-unknown` target and run `sh rust/build.sh` (requires Python 3 to embed the WASM in `projector.js`). The game includes the built module and requires no installation.
+
+## Ground coverage during camera rotation
+The sky and mountain scenery are clipped against the actual projected horizontal ground-plane horizon. The opaque ground underlay fills the background even when local terrain facets finish or leave gaps. Actual pointer drags across all three courses, ready/race/result stages and three viewport sizes: 45 sampled frames, 10,078,502 downward-ray pixels compared before and after sky drawing, zero changed. Run `node validation/terrain-ground.mjs` (the harness injects an audit-only pixel readback; the game does not perform that readback).

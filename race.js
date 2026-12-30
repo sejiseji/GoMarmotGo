@@ -1138,7 +1138,10 @@ function makeLandscapeArt(style){
  return {ink,clouds,ridges,plains};
 }
 function hillLayer(horizon){
- const w=canvas.width,h=canvas.height,base=horizon+9,range=Math.round(base/5)*5,key=h+':'+range;
+ // A horizontal ground plane projects to this horizon. Never paint sky below
+ // it, even if the finite scenery polygons end or leave openings during orbit.
+ const w=canvas.width,h=canvas.height,base=Math.floor(clamp(horizon,0,h)),
+  range=Math.max(1,Math.round(base/5)*5),key=h+':'+range;
  const art=world.landscape??=makeLandscapeArt(course.decor),ink=art.ink;
  let grad=world.gradients.get(key);
  if(!grad){
@@ -1149,26 +1152,32 @@ function hillLayer(horizon){
   ground.addColorStop(0,ink.ground[0]);ground.addColorStop(1,ink.ground[1]);
   grad={sky,ground};world.gradients.set(key,grad);
  }
- ctx.fillStyle=grad.sky;ctx.fillRect(0,0,w,base+4);
- const sun=.71-Math.sin(yaw+.21)*.17,sx=w*sun,sy=Math.max(h*.036,horizon*.34);
- const radius=Math.min(h*.043,w*.048);
- // Tiny diffuse halo is just three filled discs, not a fullscreen effect.
- for(let i=3;i>0;i--){ctx.globalAlpha=.09;ctx.fillStyle=ink.sun;ctx.beginPath();ctx.arc(sx,sy,radius*(1+i*.55),0,Math.PI*2);ctx.fill();}
- ctx.globalAlpha=1;ctx.fillStyle=ink.sun;ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.fill();
+ // Opaque, continuous ground underlay for every downward ray. The local
+ // world-space road, shadows, slope facets and props are drawn over it.
+ ctx.fillStyle=grad.ground;ctx.fillRect(0,0,w,h);
  const tile=(img,y,wid,hei,shift)=>{
   const x=-((shift%wid)+wid)%wid;
   for(let q=x;q<w;q+=wid)ctx.drawImage(img,Math.floor(q),y,Math.ceil(wid)+1,hei);
  };
+ if(base>0){
+ ctx.save();ctx.beginPath();ctx.rect(0,0,w,base);ctx.clip();
+ ctx.fillStyle=grad.sky;ctx.fillRect(0,0,w,base);
+ const sun=.71-Math.sin(yaw+.21)*.17,sx=w*sun,sy=Math.max(h*.036,base*.34);
+ const radius=Math.min(h*.043,w*.048);
+ // Tiny diffuse halo is just three filled discs, not a fullscreen effect.
+ for(let i=3;i>0;i--){ctx.globalAlpha=.09;ctx.fillStyle=ink.sun;ctx.beginPath();ctx.arc(sx,sy,radius*(1+i*.55),0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;ctx.fillStyle=ink.sun;ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.fill();
  ctx.globalAlpha=ink.cloudAlpha;
  tile(art.clouds,0,w*1.55,base*.89,w*(yaw*.092+camZ*.0011));
  ctx.globalAlpha=1;
  const tall=[.95,.73,.53,.32];
  for(let i=0;i<4;i++){
-  const hei=Math.max(10,Math.min(h*.215,horizon*.96)*tall[i]);
+  const hei=Math.max(10,Math.min(h*.215,base*.96)*tall[i]);
   tile(art.ridges[i],base-hei+2,w*(1.50-i*.13),hei+3,w*(.21*i+yaw*(.105+i*.044)+camZ*(.0011+i*.00093)));
  }
- ctx.fillStyle=grad.ground;ctx.fillRect(0,base+4,w,h-base-4);
- tile(art.plains,base+4,w*1.48,h*.20,w*(yaw*.26+camZ*.008));
+ ctx.restore();
+ }
+ if(base<h)tile(art.plains,base,w*1.48,h*.20,w*(yaw*.26+camZ*.008));
 }
 function track(){
  for(const {s,faces} of world.extra)if(s>camZ-42&&s<camZ+75)for(const [points,color] of faces)poly(points,color,0,.001);
@@ -2713,7 +2722,7 @@ function renderCeremony(dt){
  const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
  camera={pos:v(camX+sy*cp*distance,camY+sp*distance,camZ+cy*cp*distance),
   front:v(-sy*cp,-sp,-cy*cp),right:v(cy,0,-sy),up:v(-sy*sp,cp,-cy*sp),focal};
- hillLayer(clamp(h*.49-camera.focal*Math.tan(pitch),h*.12,h*.55));
+ hillLayer(h*.49-camera.focal*Math.tan(pitch));
  polygons=[];rings=[];hit=[];pickedPolys=[];beginProjection();surface=0;track();surface=1;decor();
  const cheer=celebrationBabyPositions(age);
  drawBabyCrowd(cheer);canvas.dataset.babyCelebration=String(cheer.length);
@@ -2774,7 +2783,7 @@ function render(dt){
  }else distance=mix(distance,portrait?(standPreview?4.65:3.1):wide?Math.max(17,(zMax-zMin)*.7+13,packDistance(pack,{x:camX,y:camY,z:camZ},yaw,zoomPitch,w,h,focal,17)):lineup?mix(13.6,7.4,inspect):base,alpha);
  const sa=Math.sin(yaw),ca=Math.cos(yaw),sp=Math.sin(zoomPitch),cp=Math.cos(zoomPitch);
  camera={pos:v(camX+sa*cp*distance,camY+sp*distance,camZ+ca*cp*distance),front:v(-sa*cp,-sp,-ca*cp),right:v(ca,0,-sa),up:v(-sa*sp,cp,-ca*sp),focal};
- hillLayer(clamp(h*.49-camera.focal*Math.tan(zoomPitch),h*.12,h*.55));
+ hillLayer(h*.49-camera.focal*Math.tan(zoomPitch));
  polygons=[];rings=[];hit=[];pickedPolys=[];drawPickSparkles=[];beginProjection();surface=0;track();surface=1;decor();drawRaceFX();drawBabyHearts(kids);drawBabyCrowd(kids);for(const r of actors)marmot(r,false,r.i===picked);drawCourseSushi();drawBeetle();drawNigiri();
  flushProjection();paintPolys(ctx,silhouetteOutline(pickedPolys));
  for(const star of drawPickSparkles)paintPickSparkle(ctx,star);
