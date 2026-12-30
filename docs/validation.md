@@ -1,0 +1,26 @@
+# Verification / 検証
+
+Baseline: `2cb72de2eb6ce413fa86fe078d0016e5c1c34587`.
+
+- 180 deterministic races and 2,328 event cut-ins match the baseline. The simulation code is unchanged except for the correct-pick celebration interval (5 → 3 seconds), which does not affect the race. Original music and sound-effect source is unchanged.
+- 10,240 polygon tests match the JavaScript reference exactly in Rust/WASM, including clipping, projection and depth. JS remains available with `?projector=js`.
+- Native Chrome on macOS: bilingual layouts, full races, language persistence, reward continuity and local-file entry. Opening-screen language selection is included in `validation/native-browser.mjs`.
+- 42 children visible in sampled mobile-size and desktop-size celebration scenes. 160 cached juvenile tiles (16 directions × 2 elevations × 4 running poses, plus 32 standing poses), 80×80 and 104×104. Each visible child uses a cached sprite and ground shadow. The initial mesh bake is more expensive than the earlier coarse trial, not a new per-frame mesh cost.
+- Correct-pick celebratory crackers repeat every three seconds; reduced motion disables extra hearts and jumping. SE OFF mutes effects.
+- Mac browser validation is not an iPhone/Safari performance guarantee; actual mobile hardware, GPU timing and battery use remain unverified.
+
+## Reproduce
+From repository root, with Node.js supporting WebSocket and Chrome on macOS:
+
+```sh
+git clone https://github.com/sejiseji/GoMarmotGo.git /tmp/gomarmot-baseline
+git -C /tmp/gomarmot-baseline checkout 2cb72de2eb6ce413fa86fe078d0016e5c1c34587
+node validation/core.cjs /tmp/gomarmot-baseline
+node validation/project.cjs
+node validation/native-browser.mjs
+node validation/baby-celebration.mjs
+node validation/party-repeat.mjs
+node validation/baby-smooth-bake.mjs
+```
+
+Optional Rust rebuild: install the `wasm32-unknown-unknown` target and run `sh rust/build.sh` (requires Python 3 to embed the WASM in `projector.js`). The game includes the built module and requires no installation.

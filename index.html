@@ -5,13 +5,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#17231e">
   <title>GoMarmotGo!!</title>
-  <link rel="stylesheet" href="style.css?v=canvas-fit-1">
+  <link rel="stylesheet" href="style.css?v=20261230-release">
   <script src="music.js?v=podium-party-loop-1" defer></script>
-  <script src="race.js?v=canvas-fit-1" defer></script>
+  <script src="i18n.js?v=language-1" defer></script>
+  <script src="projector.js?v=visual-1" defer></script>
+  <script src="race.js?v=20261230-release" defer></script>
 </head>
 <body>
 <main class="game entering">
-  <canvas id="scene" width="320" height="560" aria-label="マーモットのレースを観戦する3D画面"></canvas>
+  <canvas id="scene" width="320" height="560" aria-label="マーモットのレースを観戦する3D画面" data-i18n-aria="scene"></canvas>
 
   <div class="race-top">
     <header>
@@ -23,40 +25,50 @@
         </svg>
         <div class="brand-text"><div class="label club-name">ALPINE / RACE CLUB</div><h1>GoMarmotGo!!</h1></div>
       </div>
-      <div class="audio-tools" aria-label="音の設定">
-        <button id="music" type="button" aria-pressed="true" aria-label="BGM" title="最初の操作でBGMが鳴ります">BGM ON</button>
-        <button id="effects" type="button" aria-pressed="true" aria-label="効果音" title="効果音を切り替え">SE ON</button>
+      <div class="audio-tools" aria-label="音の設定" data-i18n-aria="audio">
+        <button id="music" type="button" aria-pressed="true" aria-label="BGM" data-i18n-aria="bgm" title="最初の操作でBGMが鳴ります">BGM ON</button>
+        <button id="effects" type="button" aria-pressed="true" aria-label="効果音" data-i18n-aria="se" title="効果音を切り替え" data-i18n-title="seToggle">SE ON</button>
+        <button id="language" type="button" aria-label="英語に切り替える" data-i18n="languageButton" data-i18n-aria="languageLabel" data-i18n-title="languageTitle" title="Switch to English">EN</button>
       </div>
     </header>
-    <section id="hud" hidden aria-label="レースの状況">
+    <section id="hud" hidden aria-label="レースの状況" data-i18n-aria="raceStatus">
       <div class="course"><span id="course"></span><span id="distance"></span></div>
       <div class="summary"><div id="rank"></div><div id="picked"></div></div>
-      <div class="meter" aria-label="コース上の位置" id="meter"></div>
+      <div class="meter" aria-label="コース上の位置" data-i18n-aria="trackPosition" id="meter"></div>
       <div id="camera-target" hidden></div>
     </section>
-    <div id="notice" role="log" aria-live="polite" aria-relevant="additions" aria-label="レース実況"></div>
+    <div id="notice" role="log" aria-live="polite" aria-relevant="additions" aria-label="レース実況" data-i18n-aria="commentary"></div>
   </div>
 
   <div id="count" aria-live="polite"></div>
   <div id="lineup-pan" hidden aria-hidden="true"><canvas></canvas></div>
   <div id="surprises" aria-hidden="true"></div>
 
-  <div id="entry"><button id="enter" class="start" type="button">タップして遊ぶ</button></div>
-  <section id="picker" hidden aria-label="マーモット選択"><div class="label">今日の推し</div><div id="runners"></div><div class="reward-row"><span class="label">おそろい衣装</span><span id="reward-count">1位的中 0回</span></div>
-    <div class="outfit-choices" aria-label="全員の衣装">
-      <button id="glasses" type="button" disabled aria-pressed="false" aria-label="メガネ">メガネ <small id="glasses-state">2戦目から</small></button>
-      <button id="mustache" type="button" disabled aria-pressed="false" aria-label="ヒゲメガネ">ヒゲメガネ <small id="mustache-state">3戦目から</small></button>
-      <button id="hat" type="button" disabled aria-pressed="false" aria-label="黒ハット">黒ハット <small id="hat-state">4戦目から</small></button>
-    </div></section>
-  <section id="result" hidden aria-label="レース結果"><div class="label">レース結果</div><strong id="result-head"></strong><div id="result-reward" hidden role="status"></div><ol id="results"></ol></section>
-  <button id="scold" type="button" hidden>コラッ！ <small id="scold-count">残り2回</small></button>
-  <footer hidden>
-    <div class="tools" aria-label="カメラ">
-      <button id="view" type="button" aria-pressed="false">全体カメラ</button>
-      <button id="orbit" type="button" aria-pressed="false">自動カメラ</button>
-      <button id="leader" type="button" aria-pressed="false">先頭追従</button>
+  <div id="entry">
+    <div class="entry-language" role="group" aria-labelledby="entry-language-title">
+      <div id="entry-language-title" class="entry-language-title">Language / 言語</div>
+      <div class="entry-language-choices">
+        <button id="entry-ja" type="button" lang="ja" aria-pressed="false">日本語</button>
+        <button id="entry-en" type="button" lang="en" aria-pressed="false">English</button>
+      </div>
     </div>
-    <button id="start" class="start" type="button">レース開始</button>
+    <button id="enter" class="start" type="button" data-i18n="enter">タップして遊ぶ</button>
+  </div>
+  <section id="picker" hidden aria-label="マーモット選択" data-i18n-aria="picker"><div class="label" data-i18n="favoriteToday">今日の推し</div><div id="runners"></div><div class="reward-row"><span class="label" data-i18n="outfits">おそろい衣装</span><span id="reward-count">1位的中 0回</span></div>
+    <div class="outfit-choices" aria-label="全員の衣装" data-i18n-aria="outfitAll">
+      <button id="glasses" type="button" disabled aria-pressed="false" aria-label="メガネ" data-i18n-aria="outfit.glasses"><span data-i18n="outfit.glasses">メガネ</span> <small id="glasses-state">2戦目から</small></button>
+      <button id="mustache" type="button" disabled aria-pressed="false" aria-label="ヒゲメガネ" data-i18n-aria="outfit.mustache"><span data-i18n="outfit.mustache">ヒゲメガネ</span> <small id="mustache-state">3戦目から</small></button>
+      <button id="hat" type="button" disabled aria-pressed="false" aria-label="黒ハット" data-i18n-aria="outfit.hat"><span data-i18n="outfit.hat">黒ハット</span> <small id="hat-state">4戦目から</small></button>
+    </div></section>
+  <section id="result" hidden aria-label="レース結果" data-i18n-aria="result"><div class="label" data-i18n="result">レース結果</div><strong id="result-head"></strong><div id="result-reward" hidden role="status"></div><ol id="results"></ol></section>
+  <button id="scold" type="button" hidden><span data-i18n="scold">コラッ！</span> <small id="scold-count">残り2回</small></button>
+  <footer hidden>
+    <div class="tools" aria-label="カメラ" data-i18n-aria="camera">
+      <button id="view" type="button" aria-pressed="false" >全体カメラ</button>
+      <button id="orbit" type="button" aria-pressed="false" data-i18n="autoCamera">自動カメラ</button>
+      <button id="leader" type="button" aria-pressed="false" data-i18n="leaderCamera">先頭追従</button>
+    </div>
+    <button id="start" class="start" type="button" >レース開始</button>
   </footer>
 </main>
 </body>

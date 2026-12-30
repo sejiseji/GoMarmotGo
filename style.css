@@ -233,9 +233,9 @@ footer button{white-space:nowrap;padding-inline:8px}
 
 #entry{
   position:absolute;z-index:5;bottom:calc(clamp(30px,11dvh,88px) + var(--foot-bottom));left:50%;
-  transform:translateX(-50%);width:min(calc(100% - 2 * var(--foot-side)),224px);
+  transform:translateX(-50%);width:min(calc(100% - 2 * var(--foot-side)),272px);
 }
-#entry button{
+#entry #enter{
   width:100%;min-height:52px;font-size:16px;letter-spacing:.035em;
   border-radius:9px;box-shadow:0 4px 18px #13201760;
 }
@@ -252,3 +252,36 @@ footer button{white-space:nowrap;padding-inline:8px}
 #result-reward{
  font-size:12px;font-weight:800;color:#ffe2a0;margin:0 0 5px;
 }
+
+/* A compact, accessible language switch; no scene or simulation changes. */
+#language{min-width:44px;white-space:nowrap}
+#language:focus-visible{outline:2px solid var(--brass)}
+html[lang=en] .outfit-choices button{white-space:normal;line-height:1.1}
+html[lang=en] .outfit-choices small{white-space:normal}
+html[lang=en] #runners button{font-size:11px}
+html[lang=en] .surprise-word{font-size:clamp(9px,2.5vw,13px)}
+html[lang=en] .surprise-label{font-size:clamp(8px,2vw,10px)}
+html[lang=en] #notice{width:min(248px,62vw)}
+html[lang=en] .race-note{font-size:clamp(10px,2.8vw,12px)}
+html[lang=en] #results li{gap:5px}
+@media(max-width:370px){
+ header{gap:4px}.brand{gap:4px}.club-mark{display:none}
+ h1{font-size:clamp(17px,5.2vw,20px)}.club-name{letter-spacing:.08em}
+ .audio-tools{gap:2px}.audio-tools button{padding-inline:4px}
+ html[lang=en] .tools button{padding-inline:5px;font-size:10px}
+ html[lang=en] #start{padding-inline:7px;font-size:11px}
+ html[lang=en] #runners button{padding-inline:5px;font-size:10px}
+}
+@media(max-height:520px){
+ .race-top{width:min(360px,calc(100% - 2 * var(--foot-side)))}
+ html[lang=en] #notice{width:min(210px,42vw)}
+}
+
+/* A clearly visible bilingual choice before starting; keep the tap-to-play audio gesture. */
+.entry-language{padding:9px;margin-bottom:8px;background:var(--panel);border:1px solid #eadfb849;
+ border-radius:9px;box-shadow:0 3px 12px #13201760;}
+.entry-language-title{text-align:center;font-size:12px;color:var(--muted);margin-bottom:6px;}
+.entry-language-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.entry-language-choices button{width:100%;min-height:44px;font-size:15px;}
+.entry-language-choices button[aria-pressed=true]{background:#dfc381;color:#263024;border-color:#f2dfad;}
+@media(max-height:420px){#entry{bottom:calc(18px + var(--foot-bottom));}}

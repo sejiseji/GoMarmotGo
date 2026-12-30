@@ -1,0 +1,5 @@
+.DS_Store
+validation/*.png
+validation/*.json
+validation/*.log
+validation/*.mp4
