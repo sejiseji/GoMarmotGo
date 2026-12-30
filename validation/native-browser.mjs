@@ -67,7 +67,13 @@ try{
  const issues=[],rects={};
  for(const s of selectors){const el=document.querySelector(s);if(!el||!el.getClientRects().length)continue;const r=el.getBoundingClientRect();rects[s]=[r.left,r.top,r.right,r.bottom];if(r.left<-1||r.right>w+1||r.top<-1||r.bottom>h+1)issues.push(s+' outside viewport: '+JSON.stringify(rects[s]))}
  for(const el of document.querySelectorAll('button,#results li,#rank,#picked,#course,#reward-count,.surprise-word,.surprise-label')){if(!el.getClientRects().length)continue;if(el.scrollWidth>el.clientWidth+2)issues.push('horizontal clipping: '+el.textContent.trim()+' '+el.scrollWidth+'/'+el.clientWidth);if(el.scrollHeight>el.clientHeight+2)issues.push('vertical clipping: '+el.textContent.trim()+' '+el.scrollHeight+'/'+el.clientHeight)}
- if(rects['.brand']&&rects['.audio-tools']&&rects['.brand'][2]>rects['.audio-tools'][0]+1)issues.push('brand/audio overlap');
+ // Inspect actual text ink bounds: the flex item's box can shrink without its unbroken text.
+ const title=document.querySelector('h1'),audio=document.querySelector('.audio-tools');
+ if(title&&audio){const range=document.createRange();range.selectNodeContents(title);const t=range.getBoundingClientRect(),a=audio.getBoundingClientRect();
+  if(t.left<0||t.right>w+1)issues.push('title text outside viewport');
+  if(t.top<a.bottom&&t.bottom>a.top&&t.right>a.left-3)issues.push('title text/audio overlap: '+JSON.stringify([t.right,a.left]));
+  if(rects['.brand']&&rects['.audio-tools']&&rects['.brand'][1]<rects['.audio-tools'][3]&&rects['.brand'][3]>rects['.audio-tools'][1]&&rects['.brand'][2]>rects['.audio-tools'][0]+1)issues.push('brand/audio overlap');
+ }
  if(rects['#picker']&&rects.footer&&rects['#picker'][3]>rects.footer[1]+1)issues.push('picker/footer overlap');
  if(rects['#result']&&rects.footer&&rects['#result'][3]>rects.footer[1]+1)issues.push('result/footer overlap');
  const c=document.querySelector('#scene');return {issues,rects,canvas:[c.width,c.height],viewport:[w,h],lang:document.documentElement.lang};
@@ -82,13 +88,14 @@ try{
   for(const [id,l,t] of d.attrs)if(id!=='language')assert(!/[\u3040-\u30ff\u3400-\u9fff]/.test((l||'')+(t||'')),stage+' '+id+' '+l+' '+t);
  }
  const smoke=[];
- for(const [w,h,lang] of [[320,568,'en'],[375,667,'en'],[390,844,'en'],[667,375,'en'],[1280,720,'en'],[390,844,'ja']]){
+ for(const [w,h,lang] of [[320,568,'en'],[375,667,'en'],[390,844,'en'],[400,800,'ja'],[414,896,'en'],[480,800,'ja'],[540,900,'en'],[667,375,'en'],[760,980,'ja'],[951,1226,'ja'],[1280,720,'en'],[390,844,'ja']]){
   await size(w,h);await nav(lang);
   assert(await visible('#entry-ja'));assert(await visible('#entry-en'));
   assert.equal(await ev(q('#entry-'+lang)+'.getAttribute("aria-pressed")'),'true');
   await click('#entry-'+(lang==='en'?'ja':'en'));assert.equal(await ev('document.documentElement.lang'),lang==='en'?'ja':'en');
   await click('#entry-'+lang);assert.equal(await ev('document.documentElement.lang'),lang);
   const entry=await audit(w+'x'+h+'-'+lang+' entry',false);
+  if(w===760||w===951)await shot('header-entry-'+w);
   await click('#enter');await step(2);
   const picker=await audit(w+'x'+h+'-'+lang+' picker',false);
   if(lang==='en')await noJP('picker');
@@ -96,9 +103,9 @@ try{
   smoke.push({w,h,lang,entry,picker,errors:[...errors]});
  }
  fs.writeFileSync(path.join(out,'smoke.json'),JSON.stringify(smoke,null,2));
+ assert(smoke.every(s=>!s.errors.length&&!s.entry.issues.length&&!s.picker.issues.length));
  if(process.argv.includes('--smoke')){console.log('smoke done');process.exitCode=0;}
  else {
- assert(smoke.every(s=>!s.errors.length&&!s.entry.issues.length&&!s.picker.issues.length));
  async function full(label,w,h,lang,sw){
   await size(w,h);await nav(lang);assert(await visible('#enter'));assert.equal(await txt('#enter'),lang==='en'?'Tap to play':'タップして遊ぶ');
   await click('#entry-'+lang);await shot(label+'-entry');await click('#enter');await step(2);
