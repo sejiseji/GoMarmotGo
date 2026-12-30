@@ -12,8 +12,13 @@ Pick your favorite marmot and cheer as six racers compete across three courses. 
 
 - Choose **English** or **日本語** on the opening screen, then tap to play. You can switch languages at any time in the top bar. / 最初の画面で言語を選んで遊べます。プレイ中の切り替えも可能です。
 - Pick a favorite, start the race, drag to orbit the camera, or use Pack cam / Auto cam / Follow leader. / 推しを選びレース開始。ドラッグで旋回、全体カメラ・自動カメラ・先頭追従も使えます。
-- Tap Hey! (コラッ！) up to twice each race, and unlock matching outfits by playing. / 「コラッ！」は1レース2回。遊ぶほど衣装が増えます。
+- Tap Hey! (コラッ！) up to twice each race, and unlock legacy outfits by playing. / 「コラッ！」は1レース2回。従来衣装は遊ぶほど増えます。
+- Choose matching outfits for everyone or dress each racer individually. All five special outfits are free from the first race. Their victory shows play only when the wearer finishes first. / 全員おそろい・個別設定が可能。特別な衣装5種は最初から無料。着用者が1位のときだけ優勝演出が発動します。
 - If your pick wins, enjoy repeating confetti and crackers. Use SE OFF to mute sound effects. / 1位的中でクラッカーと紙吹雪が繰り返し発生します。
+
+![Special victory — scarf](docs/special-scarf.png)
+
+![Free special outfits](docs/special-wardrobe.png)
 
 ![Opening language selection](docs/entry.png)
 

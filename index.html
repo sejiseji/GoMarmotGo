@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <!-- Self-contained browser game: the Rust/Wasm module is embedded in projector.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#17231e">
   <title>GoMarmotGo!!</title>
-  <link rel="stylesheet" href="style.css?v=20261230-header2">
+  <link rel="stylesheet" href="style.css?v=20261230-free-specials1">
   <script src="music.js?v=podium-party-loop-1" defer></script>
-  <script src="i18n.js?v=language-1" defer></script>
+  <script src="i18n.js?v=20261230-free-specials1" defer></script>
   <script src="projector.js?v=visual-1" defer></script>
-  <script src="race.js?v=20261230-ground2" defer></script>
+  <script src="race.js?v=20261230-free-specials1" defer></script>
 </head>
 <body>
 <main class="game entering">
@@ -54,13 +56,27 @@
     </div>
     <button id="enter" class="start" type="button" data-i18n="enter">タップして遊ぶ</button>
   </div>
-  <section id="picker" hidden aria-label="マーモット選択" data-i18n-aria="picker"><div class="label" data-i18n="favoriteToday">今日の推し</div><div id="runners"></div><div class="reward-row"><span class="label" data-i18n="outfits">おそろい衣装</span><span id="reward-count">1位的中 0回</span></div>
-    <div class="outfit-choices" aria-label="全員の衣装" data-i18n-aria="outfitAll">
+  <section id="picker" hidden aria-label="マーモット選択" data-i18n-aria="picker"><div class="label" data-i18n="favoriteToday">今日の推し</div><div id="runners"></div><div class="reward-row"><span class="label" data-i18n="outfits">衣装</span><span id="reward-count">1位的中 0回</span></div>
+    <div class="outfit-mode" role="group" data-i18n-aria="outfitMode">
+      <button id="outfit-mode-all" type="button" aria-pressed="true" data-i18n="outfitModeAll">全員おそろい</button>
+      <button id="outfit-mode-individual" type="button" aria-pressed="false" data-i18n="outfitModeIndividual">個別設定</button>
+    </div>
+    <div class="outfit-target-row" id="outfit-target-row" hidden>
+      <label for="outfit-target" class="sr-only" data-i18n="outfitTarget">衣装を設定する子</label>
+      <select id="outfit-target"></select>
+      <button id="outfit-clear" type="button" data-i18n="outfitRemove">外す</button>
+    </div>
+    <div id="outfit-options" class="outfit-choices" aria-label="全員の衣装" role="group">
       <button id="glasses" type="button" disabled aria-pressed="false" aria-label="メガネ" data-i18n-aria="outfit.glasses"><span data-i18n="outfit.glasses">メガネ</span> <small id="glasses-state">2戦目から</small></button>
       <button id="mustache" type="button" disabled aria-pressed="false" aria-label="ヒゲメガネ" data-i18n-aria="outfit.mustache"><span data-i18n="outfit.mustache">ヒゲメガネ</span> <small id="mustache-state">3戦目から</small></button>
       <button id="hat" type="button" disabled aria-pressed="false" aria-label="黒ハット" data-i18n-aria="outfit.hat"><span data-i18n="outfit.hat">黒ハット</span> <small id="hat-state">4戦目から</small></button>
+    </div>
+    <button id="wardrobe-toggle" class="wardrobe-toggle" type="button" aria-expanded="false" aria-controls="wardrobe-panel" data-i18n="wardrobeToggle">特別な衣装</button>
+    <div id="wardrobe-panel" hidden>
+      <p class="wardrobe-copy" data-i18n="wardrobeCopy">1位の着用者だけ特別なゴール演出。勝敗は変わりません。</p>
+      <div class="outfit-choices wardrobe-choices" role="group" data-i18n-aria="wardrobeToggle"><button id="straw" type="button" aria-pressed="false"><span data-i18n="outfit.straw">麦わら帽子</span><small id="straw-state">OFF</small></button><button id="scarf" type="button" aria-pressed="false"><span data-i18n="outfit.scarf">スカーフ</span><small id="scarf-state">OFF</small></button><button id="crown" type="button" aria-pressed="false"><span data-i18n="outfit.crown">王冠</span><small id="crown-state">OFF</small></button><button id="shades" type="button" aria-pressed="false"><span data-i18n="outfit.shades">サングラス</span><small id="shades-state">OFF</small></button><button id="grass" type="button" aria-pressed="false"><span data-i18n="outfit.grass">腰蓑</span><small id="grass-state">OFF</small></button></div>
     </div></section>
-  <section id="result" hidden aria-label="レース結果" data-i18n-aria="result"><div class="label" data-i18n="result">レース結果</div><strong id="result-head"></strong><div id="result-reward" hidden role="status"></div><ol id="results"></ol></section>
+  <section id="result" hidden aria-label="レース結果" data-i18n-aria="result"><div class="label" data-i18n="result">レース結果</div><strong id="result-head"></strong><div id="result-reward" hidden role="status"></div><div id="special-act" hidden></div><ol id="results"></ol></section>
   <button id="scold" type="button" hidden><span data-i18n="scold">コラッ！</span> <small id="scold-count">残り2回</small></button>
   <footer hidden>
     <div class="tools" aria-label="カメラ" data-i18n-aria="camera">
